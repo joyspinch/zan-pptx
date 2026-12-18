@@ -5,8 +5,9 @@ description = "Headless OOXML PresentationML (.pptx) reader/writer (slides, mast
 author = "Zan Team"
 license = "MIT"
 catalog = "Zan.Pptx"
+capabilities = ["File", "Native"]
 
 [dependencies]
-Zan.IO = "^1.0.0"
-Zan.Office.Core = "^1.0.0"
-Zan.Xml = "^1.0.0"
+Zan.IO = { version = "^1.0.0", source = "github:joyspinch/zan-io#main" }
+Zan.Office.Core = { version = "^1.0.0", source = "github:joyspinch/zan-office-core#main" }
+Zan.Xml = { version = "^1.0.0", source = "github:joyspinch/zan-xml#main" }
