@@ -1,0 +1,7 @@
+{
+  "pptx_package_save": {
+    "arc": true,
+    "out": "tests/conformance/pptx_package_save.out",
+    "src": "tests/conformance/pptx_package_save.zan"
+  }
+}
