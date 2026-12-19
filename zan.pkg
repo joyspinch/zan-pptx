@@ -5,7 +5,7 @@ description = "Headless OOXML PresentationML (.pptx) reader/writer (slides, mast
 author = "Zan Team"
 license = "MIT"
 catalog = "Zan.Pptx"
-capabilities = ["File", "Native"]
+capabilities = ["File"]
 
 [dependencies]
 Zan.IO = { version = "^1.0.0", source = "github:joyspinch/zan-io#main" }
