@@ -370,8 +370,16 @@ public partial class PptxReader {
         return b;
     }
 
+    public const long MaxFileBytes = 268435456L;
+
     // 文件路径便捷入口（读不了文件抛 IO 异常——调用方语义）。
     public Presentation LoadFile(string path) {
+        if (path == null || path == "") {
+            throw new IOException("pptx path is empty");
+        }
+        if (System.IO.File.zan_embed_has(path) == 0 && System.IO.File.GetSize64(path) > PptxReader.MaxFileBytes) {
+            throw new IOException("pptx file too large: " + path);
+        }
         byte[] data = System.IO.File.ReadAllBytes(path);
         return this.Load(data);
     }
