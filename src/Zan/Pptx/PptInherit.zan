@@ -92,28 +92,18 @@ public class PptInherit {
         bool hasSldOvr = slide != null && slide.clrMapOvr != null && slide.clrMapOvr.Count > 0;
         if (!hasLayOvr && !hasSldOvr) { return baseMap; }
         Dictionary<string, string> merged = new Dictionary<string, string>();
-        if (baseMap != null) {
-            List<string> bk = baseMap.Keys;
-            for (int i = 0; i < bk.Count; i = i + 1) {
-                string v = "";
-                if (baseMap.TryGetValue(bk[i], out v)) { merged[bk[i]] = v; }
-            }
-        }
-        if (hasLayOvr) {
-            List<string> lk = lay.clrMapOvr.Keys;
-            for (int i = 0; i < lk.Count; i = i + 1) {
-                string v = "";
-                if (lay.clrMapOvr.TryGetValue(lk[i], out v)) { merged[lk[i]] = v; }
-            }
-        }
-        if (hasSldOvr) {
-            List<string> sk = slide.clrMapOvr.Keys;
-            for (int i = 0; i < sk.Count; i = i + 1) {
-                string v = "";
-                if (slide.clrMapOvr.TryGetValue(sk[i], out v)) { merged[sk[i]] = v; }
-            }
-        }
+        PptInherit.CopyClrMap(baseMap, merged);
+        if (hasLayOvr) { PptInherit.CopyClrMap(lay.clrMapOvr, merged); }
+        if (hasSldOvr) { PptInherit.CopyClrMap(slide.clrMapOvr, merged); }
         return merged;
+    }
+
+    public static void CopyClrMap(Dictionary<string, string> src, Dictionary<string, string> dst) {
+        if (src == null) { return; }
+        foreach (string k in src) {
+            string v = "";
+            if (src.TryGetValue(k, out v)) { dst[k] = v; }
+        }
     }
 
     // 有效位置尺寸：自身 xfrm → 布局占位符 xfrm → 母版占位符 xfrm → null。

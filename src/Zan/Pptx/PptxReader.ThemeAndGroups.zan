@@ -85,25 +85,13 @@ public partial class PptxReader {
         PptSlideMaster master = masterId >= 0 ? pres.FindMaster(masterId) : null;
         if (master == null && pres.masters.Count > 0) { master = pres.masters[0]; }
         if (master != null && master.clrMap.Count > 0) {
-            List<string> keys = master.clrMap.Keys;
-            for (int i = 0; i < keys.Count; i = i + 1) {
-                string mv = "";
-                if (master.clrMap.TryGetValue(keys[i], out mv)) { baseMap.Add(keys[i], mv); }
-            }
+            PptInherit.CopyClrMap(master.clrMap, baseMap);
         } else if (pres != null && pres.masterClrMap.Count > 0) {
-            List<string> keys2 = pres.masterClrMap.Keys;
-            for (int i = 0; i < keys2.Count; i = i + 1) {
-                string mv2 = "";
-                if (pres.masterClrMap.TryGetValue(keys2[i], out mv2)) { baseMap.Add(keys2[i], mv2); }
-            }
+            PptInherit.CopyClrMap(pres.masterClrMap, baseMap);
         }
         bool slideResetsToMaster = clrMapOvr != null && clrMapOvr.Element("masterClrMapping") != null;
         if (!slideResetsToMaster && lay != null && lay.clrMapOvr != null && lay.clrMapOvr.Count > 0) {
-            List<string> lkeys = lay.clrMapOvr.Keys;
-            for (int i = 0; i < lkeys.Count; i = i + 1) {
-                string lv = "";
-                if (lay.clrMapOvr.TryGetValue(lkeys[i], out lv)) { baseMap[lkeys[i]] = lv; }
-            }
+            PptInherit.CopyClrMap(lay.clrMapOvr, baseMap);
         }
         if (clrMapOvr != null) {
             XmlNode ovr = clrMapOvr.Element("overrideClrMapping");
@@ -1279,10 +1267,9 @@ public partial class PptxReader {
     }
 
     private static PptRel FindRelByType(Dictionary<string, PptRel> rels, string typeTail) {
-        List<string> keys = rels.Keys;
-        for (int i = 0; i < keys.Count; i = i + 1) {
+        foreach (string k in rels) {
             PptRel rel = null;
-            if (rels.TryGetValue(keys[i], out rel) && rel.type == typeTail) { return rel; }
+            if (rels.TryGetValue(k, out rel) && rel.type == typeTail) { return rel; }
         }
         return null;
     }

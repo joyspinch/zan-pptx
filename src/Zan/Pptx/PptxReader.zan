@@ -415,10 +415,8 @@ public partial class PptxReader {
             int idx = -1;
             if (ln == "defPPr") { idx = 0; }
             else if (ln.Length == 7 && ln.StartsWith("lvl") && ln.EndsWith("pPr")) {
-                int lvNum = 0;
-                if (PptxXml.TryParseInt(ln.Substring(3, 1), out lvNum) && lvNum >= 1 && lvNum <= 9) {
-                    idx = lvNum - 1;
-                }
+                int lvNum = (ln[3] & 255) - 48;
+                if (lvNum >= 1 && lvNum <= 9) { idx = lvNum - 1; }
             }
             if (idx < 0 || idx >= levels.Count) { continue; }
             PptTxStyleLevel dst = levels[idx];
@@ -472,19 +470,16 @@ public partial class PptxReader {
             }
             // 先解析母版 rels 与 clrMap（theme 关系常挂在母版 rels 上，必须在 ParseShapeTree 前解析）。
             Dictionary<string, PptRel> mRelMap = this.LoadPartRels(masterPath, true);
-            List<string> mRelIds = mRelMap.Keys;
-            for (int mi = 0; mi < mRelIds.Count; mi = mi + 1) {
+            foreach (string mRid in mRelMap) {
                 PptRel mRel = null;
-                if (!mRelMap.TryGetValue(mRelIds[mi], out mRel)) { continue; }
-                if (mRel.mode == "External") { continue; }
+                if (!mRelMap.TryGetValue(mRid, out mRel) || mRel == null || mRel.mode == "External") { continue; }
                 if (mRel.type == "theme" && mRel.resolved.Length > 0) {
                     this.ParseThemeInto(mRel.resolved, m.themeColors);
                     if (pres.themeColors.Count == 0 && m.themeColors.Count > 0) {
-                        List<string> tk = m.themeColors.Keys;
-                        for (int ti = 0; ti < tk.Count; ti = ti + 1) {
+                        foreach (string tk in m.themeColors) {
                             int tv = 0;
-                            if (m.themeColors.TryGetValue(tk[ti], out tv)) {
-                                pres.themeColors[tk[ti]] = tv;
+                            if (m.themeColors.TryGetValue(tk, out tv)) {
+                                pres.themeColors[tk] = tv;
                             }
                         }
                     }
@@ -563,10 +558,9 @@ public partial class PptxReader {
             if (laySms == "0" || laySms == "false") { lay.showMasterSp = false; }
             // 布局 rels → 母版（masterId 反填，先于 ParseShapeTree 以便取对应母版 clrMap）。
             Dictionary<string, PptRel> lRelMap = this.LoadPartRels(layPath, true);
-            List<string> layoutRids = lRelMap.Keys;
-            for (int k = 0; k < layoutRids.Count; k = k + 1) {
-                PptRel rel = lRelMap[layoutRids[k]];
-                if (rel.type != "slideMaster" || rel.mode == "External") { continue; }
+            foreach (string lRid in lRelMap) {
+                PptRel rel = null;
+                if (!lRelMap.TryGetValue(lRid, out rel) || rel == null || rel.type != "slideMaster" || rel.mode == "External") { continue; }
                 long mid;
                 if (this.masterIdByPath.TryGetValue(rel.resolved, out mid)) { lay.masterId = mid; }
             }
@@ -645,10 +639,9 @@ public partial class PptxReader {
                 if (sOvr != null) { PptxReader.ParseClrMap(sOvr, slide.clrMapOvr); }
             }
             // 先解析布局关联（以便决定 clrMap 与背景色回退）。
-            List<string> relIds = sRelMap.Keys;
-            for (int k = 0; k < relIds.Count; k = k + 1) {
+            foreach (string sRid in sRelMap) {
                 PptRel rel = null;
-                if (!sRelMap.TryGetValue(relIds[k], out rel)) { continue; }
+                if (!sRelMap.TryGetValue(sRid, out rel) || rel == null) { continue; }
                 if (rel.type == "notesSlide" && slide.notesPartPath.Length == 0) {
                     slide.notesPartPath = rel.resolved;
                     this.ParseNotesSlide(rel.resolved, slide);
@@ -839,10 +832,9 @@ public partial class PptxReader {
             }
         }
         if (drawingPath.Length == 0) {
-            List<string> rKeys = relMap.Keys;
-            for (int ri = 0; ri < rKeys.Count; ri = ri + 1) {
+            foreach (string rKey in relMap) {
                 PptRel rr = null;
-                if (relMap.TryGetValue(rKeys[ri], out rr) && rr != null
+                if (relMap.TryGetValue(rKey, out rr) && rr != null
                     && rr.type == "diagramDrawing" && rr.resolved.Length > 0) {
                     drawingPath = rr.resolved;
                     break;

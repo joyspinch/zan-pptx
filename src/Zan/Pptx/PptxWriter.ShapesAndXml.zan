@@ -341,17 +341,12 @@ public partial class PptxWriter {
 
     // Argb → "RRGGBB"（大写；pptx srgbClr 不承载 alpha）。
     private static string RgbHex(Argb c) {
-        string digits = "0123456789ABCDEF";
-        return digits.Substring((c.R() >> 4) & 15, 1) + digits.Substring(c.R() & 15, 1) +
-            digits.Substring((c.G() >> 4) & 15, 1) + digits.Substring(c.G() & 15, 1) +
-            digits.Substring((c.B() >> 4) & 15, 1) + digits.Substring(c.B() & 15, 1);
+        return c.ToRgbHex6();
     }
 
-    // 属性值转义（& < > "）——包一层便于统一（读侧捕获原文属性时也用）。
+    // 属性值转义（& < > "）。
     public static string EscAttrV(string s) {
-        StringBuilder sb = new StringBuilder();
-        XmlDocument.EscapeAttr(sb, s);
-        return sb.ToString();
+        return OoxmlPackage.EscXmlAttr(s);
     }
 
     // 计算幻灯片下一个不冲突的 cNvPr/@id（覆盖普通形状、PptRawShape 与未脏原生表原文内 id）。
@@ -1104,16 +1099,21 @@ public partial class PptxWriter {
     private static string SoundSlug(string kind) {
         if (kind == null || kind.Length == 0) { return "sound"; }
         string low = kind.ToLower();
-        StringBuilder sb = new StringBuilder();
+        StringBuilder sb = null;
+        int chunkStart = 0;
         for (int i = 0; i < low.Length; i = i + 1) {
             int c = low[i] & 255;
-            if ((c >= 97 && c <= 122) || (c >= 48 && c <= 57) || c == 95) {
-                sb.Append(low.Substring(i, 1));
+            bool ok = (c >= 97 && c <= 122) || (c >= 48 && c <= 57) || c == 95;
+            if (!ok) {
+                if (sb == null) { sb = new StringBuilder(); }
+                if (i > chunkStart) { sb.Append(low.Substring(chunkStart, i - chunkStart)); }
+                chunkStart = i + 1;
             }
         }
+        if (sb == null) { return low; }
+        if (chunkStart < low.Length) { sb.Append(low.Substring(chunkStart, low.Length - chunkStart)); }
         string slug = sb.ToString();
-        if (slug.Length == 0) { return "sound"; }
-        return slug;
+        return slug.Length == 0 ? "sound" : slug;
     }
 
     private static string SoundPartPath(string kind) {
