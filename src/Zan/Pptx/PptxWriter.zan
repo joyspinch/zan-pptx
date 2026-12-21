@@ -72,7 +72,7 @@ public partial class PptxWriter {
     // 写出。失败返回 null（判空后取 error）。
     public byte[] Save(Presentation pres) {
         this.error = "";
-        this.warnings = new List<string>();
+        if (this.warnings == null) { this.warnings = new List<string>(); } else { this.warnings.Clear(); }
         if (pres == null) {
             this.error = "input: Presentation 为 null";
             return null;
@@ -119,6 +119,26 @@ public partial class PptxWriter {
         }
     }
 
+    private static byte[] s_rootRelsBytes = null;
+    private static byte[] s_defaultThemeBytes = null;
+
+    private byte[] GetRootRelsBytes() {
+        if (PptxWriter.s_rootRelsBytes == null) {
+            PptxWriter.s_rootRelsBytes = Encoding.GetBytes(this.RootRelsXml());
+        }
+        return PptxWriter.s_rootRelsBytes;
+    }
+
+    private byte[] GetThemeBytes(Presentation pres) {
+        if (pres == null || pres.themeColors == null || pres.themeColors.Count == 0) {
+            if (PptxWriter.s_defaultThemeBytes == null) {
+                PptxWriter.s_defaultThemeBytes = Encoding.GetBytes(this.ThemeXml(null));
+            }
+            return PptxWriter.s_defaultThemeBytes;
+        }
+        return Encoding.GetBytes(this.ThemeXml(pres));
+    }
+
     // 纯模型重建，部件顺序固定以保持输出确定性。
     private byte[] SaveModel(Presentation pres) {
         List<PptSlideLayout> layoutsOut = pres.layouts;
@@ -126,9 +146,9 @@ public partial class PptxWriter {
             layoutsOut = new List<PptSlideLayout>();
             layoutsOut.Add(new PptSlideLayout());
         }
-        List<ZipEntry> entries = new List<ZipEntry>();
-        entries.Add(new ZipEntry("[Content_Types].xml", Encoding.GetBytes(this.ContentTypesXml(pres, layoutsOut))));
-        entries.Add(new ZipEntry("_rels/.rels", Encoding.GetBytes(this.RootRelsXml())));
+        List<ZipEntry> entries = new List<ZipEntry>(12 + pres.slides.Count * 4);
+        entries.Add(new ZipEntry("[Content_Types].xml", null));
+        entries.Add(new ZipEntry("_rels/.rels", this.GetRootRelsBytes()));
         entries.Add(new ZipEntry("ppt/presentation.xml", Encoding.GetBytes(this.PresentationXml(pres))));
         entries.Add(new ZipEntry("ppt/_rels/presentation.xml.rels", Encoding.GetBytes(this.PresentationRelsXml(pres))));
         // 母版（含布局引用表与母版图片关系——本包全部布局挂到该母版）。
@@ -186,30 +206,35 @@ public partial class PptxWriter {
                     Encoding.GetBytes(this.NotesSlideRelsXml("../slides/slide" + num + ".xml"))));
             }
         }
-        // [Content_Types] 需要覆盖备注页、图表或切换音频时重建（替换首项）。
+        // 一次性生成首项 [Content_Types].xml（避免无条件先构建一版再覆盖丢弃）。
         if (notePaths.Count > 0 || this.chartPaths.Count > 0 || this.hasAnySoundAsset || this.soundPaths.Count > 0) {
             entries[0] = new ZipEntry("[Content_Types].xml",
                 Encoding.GetBytes(this.ContentTypesXmlWithNotes(pres, layoutsOut, notePaths)));
+        } else {
+            entries[0] = new ZipEntry("[Content_Types].xml",
+                Encoding.GetBytes(this.ContentTypesXml(pres, layoutsOut)));
         }
-        // 主题（最小合法集；带 pres.themeColors）。
-        entries.Add(new ZipEntry("ppt/theme/theme1.xml", Encoding.GetBytes(this.ThemeXml(pres))));
+        // 主题（最小合法集；默认主题直取静态字节缓存）。
+        entries.Add(new ZipEntry("ppt/theme/theme1.xml", this.GetThemeBytes(pres)));
         // 媒体（图片 + 切换音频，路径去重）。
-        Dictionary<string, bool> writtenMedia = new Dictionary<string, bool>();
-        for (int i = 0; i < pres.images.Count; i = i + 1) {
-            PptImage img = pres.images[i];
-            if (img.data == null || img.data.Length == 0) {
-                this.Warn("write: 媒体无数据，跳过部件（" + img.path + "）");
-                continue;
+        if (pres.images.Count > 0 || this.soundPaths.Count > 0) {
+            Dictionary<string, bool> writtenMedia = new Dictionary<string, bool>();
+            for (int i = 0; i < pres.images.Count; i = i + 1) {
+                PptImage img = pres.images[i];
+                if (img.data == null || img.data.Length == 0) {
+                    this.Warn("write: 媒体无数据，跳过部件（" + img.path + "）");
+                    continue;
+                }
+                if (writtenMedia.ContainsKey(img.path)) { continue; }
+                writtenMedia.Add(img.path, true);
+                entries.Add(new ZipEntry(img.path, img.data));
             }
-            if (writtenMedia.ContainsKey(img.path)) { continue; }
-            writtenMedia.Add(img.path, true);
-            entries.Add(new ZipEntry(img.path, img.data));
-        }
-        for (int i = 0; i < this.soundPaths.Count; i = i + 1) {
-            string sp = this.soundPaths[i];
-            if (writtenMedia.ContainsKey(sp)) { continue; }
-            writtenMedia.Add(sp, true);
-            entries.Add(new ZipEntry(sp, this.soundDatas[i]));
+            for (int i = 0; i < this.soundPaths.Count; i = i + 1) {
+                string sp = this.soundPaths[i];
+                if (writtenMedia.ContainsKey(sp)) { continue; }
+                writtenMedia.Add(sp, true);
+                entries.Add(new ZipEntry(sp, this.soundDatas[i]));
+            }
         }
         return Zip.Create(entries, 6);
     }
@@ -1281,12 +1306,20 @@ public partial class PptxWriter {
 
     // 形状 id/name 自动分配规则：id 从 2 起（1 是 spTree 组头），name 空 →
     // kind + " " + id（TextBox/Picture/Shape）——确定性命名，round-trip 稳定。
-    // p:cNvPr（id/name；name 空 → 按 kind 自动命名）。
+    // p:cNvPr（id/name；name 空 → 按 kind 自动命名，零临时字符串分配）。
     private void CnvPrXml(StringBuilder sb, PptShape s, int autoId, string kindName) {
         int id = s.id > 0 ? s.id : autoId;
-        string name = s.name.Length > 0 ? s.name : kindName + " " + id.ToString();
-        sb.Append("<p:cNvPr id=\"" + id.ToString() + "\" name=\"" + PptxWriter.EscAttrV(name) + "\"" +
-            this.RawExtra(s.cNvPrAttrs) + "/>");
+        sb.Append("<p:cNvPr id=\"").Append(id).Append("\" name=\"");
+        if (s.name.Length > 0) {
+            PptxWriter.AppendEscAttr(sb, s.name);
+        } else {
+            sb.Append(kindName).Append(" ").Append(id);
+        }
+        sb.Append("\"");
+        if (this.RawEnabled() && s.cNvPrAttrs.Length > 0) {
+            sb.Append(s.cNvPrAttrs);
+        }
+        sb.Append("/>");
     }
 
     // p:nvPr（占位符引用；无 ph 出自闭合元素）。

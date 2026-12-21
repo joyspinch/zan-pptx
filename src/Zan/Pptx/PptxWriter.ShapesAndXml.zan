@@ -29,8 +29,59 @@ namespace Zan.Pptx;
 // 已知边界：多母版折叠为第一个（其余布局全部挂到它，警告）；无 data 的媒体
 // 条目跳过（警告）；图片 imagePath 未登记的形状丢弃（警告）。
 public partial class PptxWriter {
+    private static string[] s_byteHex256 = null;
+
+    private static string[] EnsureByteHex256() {
+        if (PptxWriter.s_byteHex256 != null) { return PptxWriter.s_byteHex256; }
+        string[] t = new string[256];
+        byte[] buf = new byte[2];
+        for (int i = 0; i < 256; i = i + 1) {
+            int hi = (i >> 4) & 15;
+            int lo = i & 15;
+            buf[0] = (byte)(hi < 10 ? (48 + hi) : (55 + hi));
+            buf[1] = (byte)(lo < 10 ? (48 + lo) : (55 + lo));
+            t[i] = buf.ToStr(0, 2);
+        }
+        PptxWriter.s_byteHex256 = t;
+        return t;
+    }
+
+    private static void AppendHex6(StringBuilder sb, Argb c) {
+        string[] h = PptxWriter.EnsureByteHex256();
+        int v = c.value;
+        sb.Append(h[(v >> 16) & 255]).Append(h[(v >> 8) & 255]).Append(h[v & 255]);
+    }
+
+    private static void AppendEscAttr(StringBuilder sb, string s) {
+        if (s == null || s.Length == 0) { return; }
+        int n = s.Length;
+        int first = -1;
+        for (int i = 0; i < n; i = i + 1) {
+            int c = s[i] & 255;
+            if (c == 38 || c == 60 || c == 62 || c == 34 || c < 32) { first = i; break; }
+        }
+        if (first < 0) {
+            sb.Append(s);
+            return;
+        }
+        int segStart = 0;
+        for (int i = first; i < n; i = i + 1) {
+            int c = s[i] & 255;
+            if (c == 38 || c == 60 || c == 62 || c == 34 || c < 32) {
+                if (i > segStart) { sb.Append(new StringView((nint)s + (nint)segStart, i - segStart)); }
+                if (c == 38) { sb.Append("&amp;"); }
+                else if (c == 60) { sb.Append("&lt;"); }
+                else if (c == 62) { sb.Append("&gt;"); }
+                else if (c == 34) { sb.Append("&quot;"); }
+                segStart = i + 1;
+            }
+        }
+        if (segStart < n) { sb.Append(new StringView((nint)s + (nint)segStart, n - segStart)); }
+    }
+
     private bool SpPrXml(StringBuilder sb, PptShape s) {
-        bool safeExtra = s.spPrExtra.Length > 0 && (this.RawEnabled()
+        bool rawOn = this.RawEnabled();
+        bool safeExtra = s.spPrExtra.Length > 0 && (rawOn
             || (!s.spPrExtra.Contains("r:embed") && !s.spPrExtra.Contains("r:link") && !s.spPrExtra.Contains("blipFill")));
         bool gradMod = s.IsGradFillModifiedFromLoaded();
         bool shdwMod = s.IsShadowModifiedFromLoaded();
@@ -43,59 +94,68 @@ public partial class PptxWriter {
         bool hasXfrm = s.xfrm != null;
         bool hasGeom = s.prstGeom.Length > 0;
         if (!hasXfrm && !hasGeom && !safeExtra && !needGrad && !needShdw) { return false; }
-        string mergedExtra = safeExtra ? s.spPrExtra : "";
-        string gradXml = "";
-        if (needGrad) {
-            Argb endC = s.gradStartColor;
-            if (!s.gradEndColor.IsNone()) { endC = s.gradEndColor; }
-            int ang60k = (s.gradAngleDeg % 360) * 60000;
-            if (ang60k < 0) { ang60k = ang60k + 21600000; }
-            gradXml = "<a:gradFill><a:gsLst><a:gs pos=\"0\"><a:srgbClr val=\""
-                + PptxWriter.RgbHex(s.gradStartColor) + "\"/></a:gs><a:gs pos=\"100000\"><a:srgbClr val=\""
-                + PptxWriter.RgbHex(endC) + "\"/></a:gs></a:gsLst><a:lin ang=\""
-                + ang60k.ToString() + "\" scaled=\"1\"/></a:gradFill>";
-        }
-        string shdwXml = "";
-        if (needShdw) {
-            int blurEmu = (int)((s.shadowBlurPt > 0.0 ? s.shadowBlurPt : 4.0) * 12700.0 + 0.5);
-            int distEmu = (int)((s.shadowDistPt >= 0.0 ? s.shadowDistPt : 3.0) * 12700.0 + 0.5);
-            int dir60k = (s.shadowAngleDeg % 360) * 60000;
-            if (dir60k < 0) { dir60k = dir60k + 21600000; }
-            Argb sc = new Argb(0x66000000);
-            if (!s.shadowColor.IsNone()) { sc = s.shadowColor; }
-            int alphaPct = (((sc.value >> 24) & 255) * 100000) / 255;
-            if (alphaPct <= 0) { alphaPct = 40000; }
-            shdwXml = "<a:effectLst><a:outerShdw blurRad=\"" + blurEmu.ToString()
-                + "\" dist=\"" + distEmu.ToString() + "\" dir=\"" + dir60k.ToString()
-                + "\" algn=\"tl\"><a:srgbClr val=\"" + PptxWriter.RgbHex(sc)
-                + "\"><a:alpha val=\"" + alphaPct.ToString()
-                + "\"/></a:srgbClr></a:outerShdw></a:effectLst>";
-        }
-        if (safeExtra && (needGrad || needShdw || stripGrad || stripShdw)) {
-            mergedExtra = PptxWriter.MergeSpPrExtra(s.spPrExtra, gradXml, stripGrad, shdwXml, stripShdw);
-        } else {
-            mergedExtra = gradXml + (safeExtra ? s.spPrExtra : "") + shdwXml;
+        string mergedExtra = "";
+        if (safeExtra || needGrad || needShdw) {
+            string gradXml = "";
+            if (needGrad) {
+                Argb endC = s.gradStartColor;
+                if (!s.gradEndColor.IsNone()) { endC = s.gradEndColor; }
+                int ang60k = (s.gradAngleDeg % 360) * 60000;
+                if (ang60k < 0) { ang60k = ang60k + 21600000; }
+                gradXml = "<a:gradFill><a:gsLst><a:gs pos=\"0\"><a:srgbClr val=\""
+                    + PptxWriter.RgbHex(s.gradStartColor) + "\"/></a:gs><a:gs pos=\"100000\"><a:srgbClr val=\""
+                    + PptxWriter.RgbHex(endC) + "\"/></a:gs></a:gsLst><a:lin ang=\""
+                    + ang60k.ToString() + "\" scaled=\"1\"/></a:gradFill>";
+            }
+            string shdwXml = "";
+            if (needShdw) {
+                int blurEmu = (int)((s.shadowBlurPt > 0.0 ? s.shadowBlurPt : 4.0) * 12700.0 + 0.5);
+                int distEmu = (int)((s.shadowDistPt >= 0.0 ? s.shadowDistPt : 3.0) * 12700.0 + 0.5);
+                int dir60k = (s.shadowAngleDeg % 360) * 60000;
+                if (dir60k < 0) { dir60k = dir60k + 21600000; }
+                Argb sc = new Argb(0x66000000);
+                if (!s.shadowColor.IsNone()) { sc = s.shadowColor; }
+                int alphaPct = (((sc.value >> 24) & 255) * 100000) / 255;
+                if (alphaPct <= 0) { alphaPct = 40000; }
+                shdwXml = "<a:effectLst><a:outerShdw blurRad=\"" + blurEmu.ToString()
+                    + "\" dist=\"" + distEmu.ToString() + "\" dir=\"" + dir60k.ToString()
+                    + "\" algn=\"tl\"><a:srgbClr val=\"" + PptxWriter.RgbHex(sc)
+                    + "\"><a:alpha val=\"" + alphaPct.ToString()
+                    + "\"/></a:srgbClr></a:outerShdw></a:effectLst>";
+            }
+            if (safeExtra && (needGrad || needShdw || stripGrad || stripShdw)) {
+                mergedExtra = PptxWriter.MergeSpPrExtra(s.spPrExtra, gradXml, stripGrad, shdwXml, stripShdw);
+            } else if (!needGrad && !needShdw) {
+                mergedExtra = safeExtra ? s.spPrExtra : "";
+            } else {
+                mergedExtra = gradXml + (safeExtra ? s.spPrExtra : "") + shdwXml;
+            }
         }
         if (!hasXfrm && !hasGeom && mergedExtra.Length == 0) { return false; }
         sb.Append("<p:spPr>");
         if (hasXfrm) {
-            string xfAttrs = this.RawEnabled() ? s.xfrm.attrs
-                : ((s.xfrm.attrs.Contains("rot=") || s.xfrm.attrs.Contains("flipH=") || s.xfrm.attrs.Contains("flipV="))
-                    ? s.xfrm.attrs : "");
-            sb.Append("<a:xfrm" + xfAttrs +
-                "><a:off x=\"" + s.xfrm.x.ToString() + "\" y=\"" + s.xfrm.y.ToString() +
-                "\"/><a:ext cx=\"" + s.xfrm.cx.ToString() + "\" cy=\"" + s.xfrm.cy.ToString() + "\"/>" +
-                this.RawExtra(s.xfrm.extraXml) + "</a:xfrm>");
+            string xfAttrs = "";
+            if (rawOn) {
+                xfAttrs = s.xfrm.attrs;
+            } else if (s.xfrm.attrs.Length > 0 && (s.xfrm.attrs.Contains("rot=") || s.xfrm.attrs.Contains("flipH=") || s.xfrm.attrs.Contains("flipV="))) {
+                xfAttrs = s.xfrm.attrs;
+            }
+            sb.Append("<a:xfrm");
+            if (xfAttrs.Length > 0) { sb.Append(xfAttrs); }
+            sb.Append("><a:off x=\"").Append(s.xfrm.x).Append("\" y=\"").Append(s.xfrm.y)
+                .Append("\"/><a:ext cx=\"").Append(s.xfrm.cx).Append("\" cy=\"").Append(s.xfrm.cy).Append("\"/>");
+            if (rawOn && s.xfrm.extraXml.Length > 0) { sb.Append(s.xfrm.extraXml); }
+            sb.Append("</a:xfrm>");
         }
         if (hasGeom) {
-            string av = this.RawEnabled() ? s.geomXml : "";
-            sb.Append("<a:prstGeom prst=\"" + PptxWriter.EscAttrV(s.prstGeom) + "\">");
+            string av = rawOn ? s.geomXml : "";
+            sb.Append("<a:prstGeom prst=\"");
+            PptxWriter.AppendEscAttr(sb, s.prstGeom);
             if (av.Length > 0) {
-                sb.Append("<a:avLst>" + av + "</a:avLst>");
+                sb.Append("\"><a:avLst>").Append(av).Append("</a:avLst></a:prstGeom>");
             } else {
-                sb.Append("<a:avLst/>");
+                sb.Append("\"><a:avLst/></a:prstGeom>");
             }
-            sb.Append("</a:prstGeom>");
         }
         if (mergedExtra.Length > 0) { sb.Append(mergedExtra); }
         sb.Append("</p:spPr>");
@@ -108,20 +168,24 @@ public partial class PptxWriter {
     }
 
     private void TxBodyXmlWithTag(StringBuilder sb, PptTextBody tb, string tag) {
-        sb.Append("<" + tag + ">");
-        string bodyRaw = this.RawEnabled() ? tb.bodyPrXml : "";
+        bool rawOn = this.RawEnabled();
+        sb.Append("<").Append(tag).Append(">");
+        string bodyRaw = rawOn ? tb.bodyPrXml : "";
         if (tb.anchor.Length > 0) {
-            sb.Append("<a:bodyPr anchor=\"" + PptxWriter.EscAttrV(tb.anchor) + "\"" +
-                this.RawExtra(tb.bodyPrAttrs));
+            sb.Append("<a:bodyPr anchor=\"");
+            PptxWriter.AppendEscAttr(sb, tb.anchor);
+            sb.Append("\"");
+            if (rawOn && tb.bodyPrAttrs.Length > 0) { sb.Append(tb.bodyPrAttrs); }
         } else {
-            sb.Append("<a:bodyPr" + this.RawExtra(tb.bodyPrAttrs));
+            sb.Append("<a:bodyPr");
+            if (rawOn && tb.bodyPrAttrs.Length > 0) { sb.Append(tb.bodyPrAttrs); }
         }
         if (bodyRaw.Length > 0) {
-            sb.Append(">" + bodyRaw + "</a:bodyPr>");
+            sb.Append(">").Append(bodyRaw).Append("</a:bodyPr>");
         } else {
             sb.Append("/>");
         }
-        if (this.RawEnabled() && tb.lstStyleXml.Length > 0) {
+        if (rawOn && tb.lstStyleXml.Length > 0) {
             sb.Append(tb.lstStyleXml);
         } else {
             sb.Append("<a:lstStyle/>");
@@ -133,7 +197,7 @@ public partial class PptxWriter {
                 this.ParaXml(sb, tb.paras[i]);
             }
         }
-        sb.Append("</" + tag + ">");
+        sb.Append("</").Append(tag).Append(">");
     }
 
     // 原文属性串（非透传路径不输出）。
@@ -218,17 +282,21 @@ public partial class PptxWriter {
 
     public void ParaFormatXml(StringBuilder sb, PptParaFormat f, PptParagraph owner) {
         sb.Append("<a:pPr");
-        if (f.algn.Length > 0) { sb.Append(" algn=\"" + PptxWriter.EscAttrV(f.algn) + "\""); }
-        if (f.hasMarL || f.marL != 0) { sb.Append(" marL=\"" + f.marL.ToString() + "\""); }
-        if (f.hasIndent || f.indent != 0) { sb.Append(" indent=\"" + f.indent.ToString() + "\""); }
-        if (f.hasLvl || f.lvl != 0) { sb.Append(" lvl=\"" + f.lvl.ToString() + "\""); }
+        if (f.algn.Length > 0) {
+            sb.Append(" algn=\"");
+            PptxWriter.AppendEscAttr(sb, f.algn);
+            sb.Append("\"");
+        }
+        if (f.hasMarL || f.marL != 0) { sb.Append(" marL=\"").Append(f.marL).Append("\""); }
+        if (f.hasIndent || f.indent != 0) { sb.Append(" indent=\"").Append(f.indent).Append("\""); }
+        if (f.hasLvl || f.lvl != 0) { sb.Append(" lvl=\"").Append(f.lvl).Append("\""); }
         string attrs = "";
         string raw = "";
         if (owner != null && this.RawEnabled()) {
             attrs = owner.pPrAttrs;
             raw = owner.rawXml;
         }
-        sb.Append(attrs);
+        if (attrs.Length > 0) { sb.Append(attrs); }
         if (f.lnSpcPct == 0 && f.lnSpcPts == 0 && !f.HasSpcBef() && !f.HasSpcAft()
             && f.bulletKind == 0 && raw.Length == 0) {
             sb.Append("/>");
@@ -236,44 +304,48 @@ public partial class PptxWriter {
         }
         sb.Append(">");
         if (f.lnSpcPct != 0) {
-            sb.Append("<a:lnSpc><a:spcPct val=\"" + f.lnSpcPct.ToString() + "\"/></a:lnSpc>");
+            sb.Append("<a:lnSpc><a:spcPct val=\"").Append(f.lnSpcPct).Append("\"/></a:lnSpc>");
         } else if (f.lnSpcPts != 0) {
-            sb.Append("<a:lnSpc><a:spcPts val=\"" + f.lnSpcPts.ToString() + "\"/></a:lnSpc>");
+            sb.Append("<a:lnSpc><a:spcPts val=\"").Append(f.lnSpcPts).Append("\"/></a:lnSpc>");
         }
         if (f.hasSpcBefPts || f.spcBefPts != 0) {
-            sb.Append("<a:spcBef><a:spcPts val=\"" + f.spcBefPts.ToString() + "\"/></a:spcBef>");
+            sb.Append("<a:spcBef><a:spcPts val=\"").Append(f.spcBefPts).Append("\"/></a:spcBef>");
         } else if (f.spcBefPct >= 0) {
-            sb.Append("<a:spcBef><a:spcPct val=\"" + f.spcBefPct.ToString() + "\"/></a:spcBef>");
+            sb.Append("<a:spcBef><a:spcPct val=\"").Append(f.spcBefPct).Append("\"/></a:spcBef>");
         }
         if (f.hasSpcAftPts || f.spcAftPts != 0) {
-            sb.Append("<a:spcAft><a:spcPts val=\"" + f.spcAftPts.ToString() + "\"/></a:spcAft>");
+            sb.Append("<a:spcAft><a:spcPts val=\"").Append(f.spcAftPts).Append("\"/></a:spcAft>");
         } else if (f.spcAftPct >= 0) {
-            sb.Append("<a:spcAft><a:spcPct val=\"" + f.spcAftPct.ToString() + "\"/></a:spcAft>");
+            sb.Append("<a:spcAft><a:spcPct val=\"").Append(f.spcAftPct).Append("\"/></a:spcAft>");
         }
         string beforeBu = "";
         string afterBu = raw;
         if (f.bulletKind != 0 && raw.Length > 0) {
             PptxWriter.SplitParaRawForBullet(raw, out beforeBu, out afterBu);
         }
-        sb.Append(beforeBu);
+        if (beforeBu.Length > 0) { sb.Append(beforeBu); }
         if (f.bulletKind == 1) {
             sb.Append("<a:buNone/>");
         } else if (f.bulletKind == 2) {
             if (f.bulletChar != null && f.bulletChar.Length > 0) {
-                sb.Append("<a:buChar char=\"" + PptxWriter.EscAttrV(f.bulletChar) + "\"/>");
+                sb.Append("<a:buChar char=\"");
+                PptxWriter.AppendEscAttr(sb, f.bulletChar);
+                sb.Append("\"/>");
             } else {
                 sb.Append("<a:buChar/>");
             }
         } else if (f.bulletKind == 3) {
             string at = (f.bulletAutoType != null && f.bulletAutoType.Length > 0)
                 ? f.bulletAutoType : "arabicPeriod";
-            sb.Append("<a:buAutoNum type=\"" + PptxWriter.EscAttrV(at) + "\"");
+            sb.Append("<a:buAutoNum type=\"");
+            PptxWriter.AppendEscAttr(sb, at);
+            sb.Append("\"");
             if (f.bulletStartAt > 0) {
-                sb.Append(" startAt=\"" + f.bulletStartAt.ToString() + "\"");
+                sb.Append(" startAt=\"").Append(f.bulletStartAt).Append("\"");
             }
             sb.Append("/>");
         }
-        sb.Append(afterBu);
+        if (afterBu.Length > 0) { sb.Append(afterBu); }
         sb.Append("</a:pPr>");
     }
 
@@ -282,14 +354,26 @@ public partial class PptxWriter {
     // cs/sym/超链接在 ea 后，schema 位固定）。
     public void RunFormatXml(StringBuilder sb, PptRunFormat f, PptRun owner) {
         sb.Append("<a:rPr");
-        if (f.lang.Length > 0) { sb.Append(" lang=\"" + PptxWriter.EscAttrV(f.lang) + "\""); }
-        if (f.sz != 0) { sb.Append(" sz=\"" + f.sz.ToString() + "\""); }
-        if (f.bold != PptTriState.Inherit) { sb.Append(PptxWriter.TriAttr("b", f.bold)); }
-        if (f.italic != PptTriState.Inherit) { sb.Append(PptxWriter.TriAttr("i", f.italic)); }
-        if (f.underline.Length > 0) { sb.Append(" u=\"" + PptxWriter.EscAttrV(f.underline) + "\""); }
-        if (f.strike.Length > 0) { sb.Append(" strike=\"" + PptxWriter.EscAttrV(f.strike) + "\""); }
-        if (f.baseline != 0) { sb.Append(" baseline=\"" + f.baseline.ToString() + "\""); }
-        if (f.spc != 0) { sb.Append(" spc=\"" + f.spc.ToString() + "\""); }
+        if (f.lang.Length > 0) {
+            sb.Append(" lang=\"");
+            PptxWriter.AppendEscAttr(sb, f.lang);
+            sb.Append("\"");
+        }
+        if (f.sz != 0) { sb.Append(" sz=\"").Append(f.sz).Append("\""); }
+        if (f.bold != PptTriState.Inherit) { sb.Append(f.bold == PptTriState.On ? " b=\"1\"" : " b=\"0\""); }
+        if (f.italic != PptTriState.Inherit) { sb.Append(f.italic == PptTriState.On ? " i=\"1\"" : " i=\"0\""); }
+        if (f.underline.Length > 0) {
+            sb.Append(" u=\"");
+            PptxWriter.AppendEscAttr(sb, f.underline);
+            sb.Append("\"");
+        }
+        if (f.strike.Length > 0) {
+            sb.Append(" strike=\"");
+            PptxWriter.AppendEscAttr(sb, f.strike);
+            sb.Append("\"");
+        }
+        if (f.baseline != 0) { sb.Append(" baseline=\"").Append(f.baseline).Append("\""); }
+        if (f.spc != 0) { sb.Append(" spc=\"").Append(f.spc).Append("\""); }
         string attrs = "";
         string lnXml = "";
         string midXml = "";
@@ -303,7 +387,7 @@ public partial class PptxWriter {
         if (!f.color.IsNone() && midXml.Length > 0) {
             midXml = PptxWriter.StripFillTags(midXml);
         }
-        sb.Append(attrs);
+        if (attrs.Length > 0) { sb.Append(attrs); }
         bool anyChild = lnXml.Length > 0 || midXml.Length > 0 || afterXml.Length > 0 ||
             !f.color.IsNone() || f.fontName.Length > 0 || f.eastAsia.Length > 0;
         if (!anyChild) {
@@ -311,25 +395,32 @@ public partial class PptxWriter {
             return;
         }
         sb.Append(">");
-        sb.Append(lnXml);
+        if (lnXml.Length > 0) { sb.Append(lnXml); }
         if (!f.color.IsNone()) {
             int alphaByte = (f.color.value >> 24) & 255;
             if (alphaByte < 255) {
                 int alphaVal = (alphaByte * 100000 + 127) / 255;
-                sb.Append("<a:solidFill><a:srgbClr val=\"" + PptxWriter.RgbHex(f.color)
-                    + "\"><a:alpha val=\"" + alphaVal.ToString() + "\"/></a:srgbClr></a:solidFill>");
+                sb.Append("<a:solidFill><a:srgbClr val=\"");
+                PptxWriter.AppendHex6(sb, f.color);
+                sb.Append("\"><a:alpha val=\"").Append(alphaVal).Append("\"/></a:srgbClr></a:solidFill>");
             } else {
-                sb.Append("<a:solidFill><a:srgbClr val=\"" + PptxWriter.RgbHex(f.color) + "\"/></a:solidFill>");
+                sb.Append("<a:solidFill><a:srgbClr val=\"");
+                PptxWriter.AppendHex6(sb, f.color);
+                sb.Append("\"/></a:solidFill>");
             }
         }
-        sb.Append(midXml);
+        if (midXml.Length > 0) { sb.Append(midXml); }
         if (f.fontName.Length > 0) {
-            sb.Append("<a:latin typeface=\"" + PptxWriter.EscAttrV(f.fontName) + "\"/>");
+            sb.Append("<a:latin typeface=\"");
+            PptxWriter.AppendEscAttr(sb, f.fontName);
+            sb.Append("\"/>");
         }
         if (f.eastAsia.Length > 0) {
-            sb.Append("<a:ea typeface=\"" + PptxWriter.EscAttrV(f.eastAsia) + "\"/>");
+            sb.Append("<a:ea typeface=\"");
+            PptxWriter.AppendEscAttr(sb, f.eastAsia);
+            sb.Append("\"/>");
         }
-        sb.Append(afterXml);
+        if (afterXml.Length > 0) { sb.Append(afterXml); }
         sb.Append("</a:rPr>");
     }
 
@@ -670,13 +761,17 @@ public partial class PptxWriter {
     }
 
     private string SlideXml(Presentation pres, Slide slide) {
-        StringBuilder sb = new StringBuilder();
+        int estCap = 2048 + slide.shapes.Count * 512;
+        StringBuilder sb = new StringBuilder(estCap);
         sb.Append(PptxWriter.Head());
-        sb.Append("<p:sld" + PptxWriter.RootAttrs());
+        sb.Append("<p:sld").Append(PptxWriter.RootAttrs());
         if (!slide.showMasterSp) { sb.Append(" showMasterSp=\"0\""); }
-        sb.Append(">");
-        sb.Append("<p:cSld");
-        if (slide.name.Length > 0) { sb.Append(" name=\"" + PptxWriter.EscAttrV(slide.name) + "\""); }
+        sb.Append("><p:cSld");
+        if (slide.name.Length > 0) {
+            sb.Append(" name=\"");
+            PptxWriter.AppendEscAttr(sb, slide.name);
+            sb.Append("\"");
+        }
         sb.Append("><p:spTree>");
         this.SpTreeHead(sb);
         int autoId = PptxWriter.NextAutoShapeId(slide);
@@ -687,8 +782,7 @@ public partial class PptxWriter {
         for (int i = 0; i < slide.shapes.Count; i = i + 1) {
             autoId = this.ShapeXml(sb, slide.shapes[i], autoId, pres);
         }
-        sb.Append("</p:spTree></p:cSld>");
-        sb.Append("<p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr>");
+        sb.Append("</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr>");
         sb.Append(this.TransitionXml(slide, false));
         sb.Append(this.TimingXml(slide, false));
         sb.Append("</p:sld>");
@@ -826,32 +920,32 @@ public partial class PptxWriter {
     }
 
     private string NotesSlideXml(string notesText) {
-        StringBuilder sb = new StringBuilder();
+        StringBuilder sb = new StringBuilder(1024);
         sb.Append(PptxWriter.Head());
-        sb.Append("<p:notes" + PptxWriter.RootAttrs() + ">");
-        sb.Append("<p:cSld><p:spTree>");
+        sb.Append("<p:notes").Append(PptxWriter.RootAttrs()).Append("><p:cSld><p:spTree>");
         this.SpTreeHead(sb);
         sb.Append("<p:sp><p:nvSpPr><p:cNvPr id=\"2\" name=\"Slide Image Placeholder 1\"/><p:cNvSpPr><a:spLocks noGrp=\"1\" noRot=\"1\" noChangeAspect=\"1\"/></p:cNvSpPr><p:nvPr><p:ph type=\"sldImg\"/></p:nvPr></p:nvSpPr><p:spPr/></p:sp>");
         sb.Append("<p:sp><p:nvSpPr><p:cNvPr id=\"3\" name=\"Notes Placeholder 2\"/><p:cNvSpPr><a:spLocks noGrp=\"1\"/></p:cNvSpPr><p:nvPr><p:ph type=\"body\" idx=\"1\"/></p:nvPr></p:nvSpPr><p:spPr/><p:txBody><a:bodyPr/><a:lstStyle/>");
-        PptTextBody tb = new PptTextBody();
         if (notesText != null && notesText.Length > 0) {
+            int n = notesText.Length;
             int start = 0;
-            for (int i = 0; i <= notesText.Length; i = i + 1) {
-                if (i == notesText.Length || (notesText[i] & 255) == 10) {
-                    tb.AddParagraphWith(notesText.Substring(start, i - start));
+            for (int i = 0; i <= n; i = i + 1) {
+                if (i == n || (notesText[i] & 255) == 10) {
+                    if (i > start) {
+                        string seg = (start == 0 && i == n) ? notesText : notesText.Substring(start, i - start);
+                        sb.Append("<a:p><a:r><a:t>");
+                        XmlDocument.EscapeText(sb, seg);
+                        sb.Append("</a:t></a:r></a:p>");
+                    } else {
+                        sb.Append("<a:p></a:p>");
+                    }
                     start = i + 1;
                 }
             }
         } else {
-            tb.AddParagraph();
+            sb.Append("<a:p></a:p>");
         }
-        for (int p = 0; p < tb.paras.Count; p = p + 1) {
-            this.ParaXml(sb, tb.paras[p]);
-        }
-        sb.Append("</p:txBody></p:sp>");
-        sb.Append("</p:spTree></p:cSld>");
-        sb.Append("<p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr>");
-        sb.Append("</p:notes>");
+        sb.Append("</p:txBody></p:sp></p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:notes>");
         return sb.ToString();
     }
 
@@ -1063,10 +1157,14 @@ public partial class PptxWriter {
     }
 
     private void BeginSlideRids() {
-        this.slideImageRids = new Dictionary<string, string>();
-        this.slideImagePathOrder = new List<string>();
-        this.slideChartOrder = new List<PptChart>();
-        this.slideChartRids = new Dictionary<PptChart, string>();
+        if (this.slideImageRids == null) { this.slideImageRids = new Dictionary<string, string>(); }
+        else { this.slideImageRids.Clear(); }
+        if (this.slideImagePathOrder == null) { this.slideImagePathOrder = new List<string>(); }
+        else { this.slideImagePathOrder.Clear(); }
+        if (this.slideChartOrder == null) { this.slideChartOrder = new List<PptChart>(); }
+        else { this.slideChartOrder.Clear(); }
+        if (this.slideChartRids == null) { this.slideChartRids = new Dictionary<PptChart, string>(); }
+        else { this.slideChartRids.Clear(); }
         this.slideAudioPath = "";
         this.slideAudioRid = "";
     }
@@ -1193,37 +1291,47 @@ public partial class PptxWriter {
 
     private void ChartFrameXml(StringBuilder sb, PptChart ch, int autoId, string rid) {
         int id = ch.id > 0 ? ch.id : autoId;
-        string name = ch.name.Length > 0 ? ch.name : "Chart " + id.ToString();
         int x = ch.xfrm != null ? ch.xfrm.x : 1143000;
         int y = ch.xfrm != null ? ch.xfrm.y : 1143000;
         int cx = ch.xfrm != null ? ch.xfrm.cx : 6858000;
         int cy = ch.xfrm != null ? ch.xfrm.cy : 4114800;
-        sb.Append("<p:graphicFrame><p:nvGraphicFramePr>");
-        sb.Append("<p:cNvPr id=\"" + id.ToString() + "\" name=\"" + PptxWriter.EscAttrV(name) + "\"/>");
-        sb.Append("<p:cNvGraphicFramePr/><p:nvPr/></p:nvGraphicFramePr>");
-        sb.Append("<p:xfrm><a:off x=\"" + x.ToString() + "\" y=\"" + y.ToString() +
-            "\"/><a:ext cx=\"" + cx.ToString() + "\" cy=\"" + cy.ToString() + "\"/></p:xfrm>");
-        sb.Append("<a:graphic><a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/chart\">");
-        sb.Append("<c:chart xmlns:c=\"http://schemas.openxmlformats.org/drawingml/2006/chart\" xmlns:r=\"" +
-            PptxWriter.RNs() + "\" r:id=\"" + PptxWriter.EscAttrV(rid) + "\"/>");
-        sb.Append("</a:graphicData></a:graphic></p:graphicFrame>");
+        sb.Append("<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id=\"").Append(id).Append("\" name=\"");
+        if (ch.name.Length > 0) {
+            PptxWriter.AppendEscAttr(sb, ch.name);
+        } else {
+            sb.Append("Chart ").Append(id);
+        }
+        sb.Append("\"/><p:cNvGraphicFramePr/><p:nvPr/></p:nvGraphicFramePr>");
+        sb.Append("<p:xfrm><a:off x=\"").Append(x).Append("\" y=\"").Append(y)
+            .Append("\"/><a:ext cx=\"").Append(cx).Append("\" cy=\"").Append(cy).Append("\"/></p:xfrm>");
+        sb.Append("<a:graphic><a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/chart\"><c:chart xmlns:c=\"http://schemas.openxmlformats.org/drawingml/2006/chart\" xmlns:r=\"")
+            .Append(PptxWriter.RNs()).Append("\" r:id=\"");
+        PptxWriter.AppendEscAttr(sb, rid);
+        sb.Append("\"/></a:graphicData></a:graphic></p:graphicFrame>");
+    }
+
+    private static void AppendTableBorderSide(StringBuilder sb, string side, int bwEmu, Argb borderColor) {
+        sb.Append("<a:").Append(side).Append(" w=\"").Append(bwEmu).Append("\"><a:solidFill><a:srgbClr val=\"");
+        PptxWriter.AppendHex6(sb, borderColor);
+        sb.Append("\"/></a:solidFill></a:").Append(side).Append(">");
     }
 
     private void TableFrameXml(StringBuilder sb, PptTable tbl, int autoId) {
         int id = tbl.id > 0 ? tbl.id : autoId;
-        string name = (tbl.name != null && tbl.name.Length > 0) ? tbl.name : ("Table " + id.ToString());
         int x = tbl.xfrm != null ? tbl.xfrm.x : 1143000;
         int y = tbl.xfrm != null ? tbl.xfrm.y : 1524000;
         int cx = tbl.xfrm != null ? tbl.xfrm.cx : 7620000;
         int cy = tbl.xfrm != null ? tbl.xfrm.cy : 2286000;
-        sb.Append("<p:graphicFrame><p:nvGraphicFramePr>");
-        sb.Append("<p:cNvPr id=\"" + id.ToString() + "\" name=\"" + PptxWriter.EscAttrV(name) + "\"/>");
-        sb.Append("<p:cNvGraphicFramePr><a:graphicFrameLocks noGrp=\"1\"/></p:cNvGraphicFramePr>");
-        sb.Append("<p:nvPr/></p:nvGraphicFramePr>");
-        sb.Append("<p:xfrm><a:off x=\"" + x.ToString() + "\" y=\"" + y.ToString() +
-            "\"/><a:ext cx=\"" + cx.ToString() + "\" cy=\"" + cy.ToString() + "\"/></p:xfrm>");
-        sb.Append("<a:graphic><a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/table\">");
-        sb.Append("<a:tbl><a:tblPr");
+        sb.Append("<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id=\"").Append(id).Append("\" name=\"");
+        if (tbl.name != null && tbl.name.Length > 0) {
+            PptxWriter.AppendEscAttr(sb, tbl.name);
+        } else {
+            sb.Append("Table ").Append(id);
+        }
+        sb.Append("\"/><p:cNvGraphicFramePr><a:graphicFrameLocks noGrp=\"1\"/></p:cNvGraphicFramePr><p:nvPr/></p:nvGraphicFramePr>");
+        sb.Append("<p:xfrm><a:off x=\"").Append(x).Append("\" y=\"").Append(y)
+            .Append("\"/><a:ext cx=\"").Append(cx).Append("\" cy=\"").Append(cy).Append("\"/></p:xfrm>");
+        sb.Append("<a:graphic><a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/table\"><a:tbl><a:tblPr");
         if (tbl.firstRow) { sb.Append(" firstRow=\"1\""); }
         if (tbl.bandRow) { sb.Append(" bandRow=\"1\""); }
         if (tbl.firstCol) { sb.Append(" firstCol=\"1\""); }
@@ -1241,36 +1349,46 @@ public partial class PptxWriter {
         for (int c = 0; c < cols; c = c + 1) {
             int cw = c < tbl.colWidths.Count ? tbl.colWidths[c] : (cx / cols);
             if (cw <= 0) { cw = cx / cols; }
-            sb.Append("<a:gridCol w=\"" + cw.ToString() + "\"/>");
+            sb.Append("<a:gridCol w=\"").Append(cw).Append("\"/>");
         }
         sb.Append("</a:tblGrid>");
+        PptTableCell emptyCell = null;
         for (int r = 0; r < tbl.rows.Count; r = r + 1) {
             PptTableRow row = tbl.rows[r];
             int rh = row.heightEmu > 0 ? row.heightEmu : 370840;
-            sb.Append("<a:tr h=\"" + rh.ToString() + "\">");
+            sb.Append("<a:tr h=\"").Append(rh).Append("\">");
             for (int c = 0; c < cols; c = c + 1) {
-                PptTableCell cell = c < row.cells.Count ? row.cells[c] : new PptTableCell();
+                PptTableCell cell = null;
+                if (c < row.cells.Count) {
+                    cell = row.cells[c];
+                } else {
+                    if (emptyCell == null) { emptyCell = new PptTableCell(); }
+                    cell = emptyCell;
+                }
                 sb.Append("<a:tc");
-                if (cell.gridSpan > 1) { sb.Append(" gridSpan=\"" + cell.gridSpan.ToString() + "\""); }
-                if (cell.rowSpan > 1) { sb.Append(" rowSpan=\"" + cell.rowSpan.ToString() + "\""); }
+                if (cell.gridSpan > 1) { sb.Append(" gridSpan=\"").Append(cell.gridSpan).Append("\""); }
+                if (cell.rowSpan > 1) { sb.Append(" rowSpan=\"").Append(cell.rowSpan).Append("\""); }
                 if (cell.hMerge) { sb.Append(" hMerge=\"1\""); }
                 if (cell.vMerge) { sb.Append(" vMerge=\"1\""); }
                 sb.Append(">");
-                PptTextBody ctb = cell.txBody != null ? cell.txBody : new PptTextBody();
-                this.TxBodyXmlWithTag(sb, ctb, "a:txBody");
-                sb.Append("<a:tcPr marL=\"" + cell.marL.ToString() + "\" marR=\"" + cell.marR.ToString() +
-                    "\" marT=\"" + cell.marT.ToString() + "\" marB=\"" + cell.marB.ToString() + "\">");
+                if (cell.txBody != null) {
+                    this.TxBodyXmlWithTag(sb, cell.txBody, "a:txBody");
+                } else {
+                    sb.Append("<a:txBody><a:bodyPr/><a:lstStyle/><a:p/></a:txBody>");
+                }
+                sb.Append("<a:tcPr marL=\"").Append(cell.marL).Append("\" marR=\"").Append(cell.marR)
+                    .Append("\" marT=\"").Append(cell.marT).Append("\" marB=\"").Append(cell.marB).Append("\">");
                 if (!cell.borderColor.IsNone()) {
                     int bwEmu = cell.borderWidthPt > 0.0 ? Units.RoundHalfUp(Units.EmuFromPoints(cell.borderWidthPt)) : 12700;
-                    string bhex = PptxWriter.RgbHex(cell.borderColor);
-                    string[] sides = new string[] { "lnL", "lnR", "lnT", "lnB" };
-                    for (int si = 0; si < 4; si = si + 1) {
-                        sb.Append("<a:" + sides[si] + " w=\"" + bwEmu.ToString() +
-                            "\"><a:solidFill><a:srgbClr val=\"" + bhex + "\"/></a:solidFill></a:" + sides[si] + ">");
-                    }
+                    PptxWriter.AppendTableBorderSide(sb, "lnL", bwEmu, cell.borderColor);
+                    PptxWriter.AppendTableBorderSide(sb, "lnR", bwEmu, cell.borderColor);
+                    PptxWriter.AppendTableBorderSide(sb, "lnT", bwEmu, cell.borderColor);
+                    PptxWriter.AppendTableBorderSide(sb, "lnB", bwEmu, cell.borderColor);
                 }
                 if (!cell.fillColor.IsNone()) {
-                    sb.Append("<a:solidFill><a:srgbClr val=\"" + PptxWriter.RgbHex(cell.fillColor) + "\"/></a:solidFill>");
+                    sb.Append("<a:solidFill><a:srgbClr val=\"");
+                    PptxWriter.AppendHex6(sb, cell.fillColor);
+                    sb.Append("\"/></a:solidFill>");
                 }
                 sb.Append("</a:tcPr></a:tc>");
             }
@@ -1280,13 +1398,18 @@ public partial class PptxWriter {
     }
 
     private static void AppendChartSeriesXml(StringBuilder sb, PptChart ch, PptChartSeries s, int serIdx, bool isScatter) {
-        sb.Append("<c:ser><c:idx val=\"" + serIdx.ToString() + "\"/><c:order val=\"" + serIdx.ToString() + "\"/>");
-        string serName = (s != null && s.name != null && s.name.Length > 0) ? s.name : ("系列 " + (serIdx + 1).ToString());
+        sb.Append("<c:ser><c:idx val=\"").Append(serIdx).Append("\"/><c:order val=\"").Append(serIdx).Append("\"/>");
         sb.Append("<c:tx><c:v>");
-        XmlDocument.EscapeText(sb, serName);
+        if (s != null && s.name != null && s.name.Length > 0) {
+            XmlDocument.EscapeText(sb, s.name);
+        } else {
+            sb.Append("系列 ").Append(serIdx + 1);
+        }
         sb.Append("</c:v></c:tx>");
         if (s != null && s.explicitColor && s.color != 0) {
-            sb.Append("<c:spPr><a:solidFill><a:srgbClr val=\"" + PptxWriter.RgbHex(new Argb(s.color)) + "\"/></a:solidFill></c:spPr>");
+            sb.Append("<c:spPr><a:solidFill><a:srgbClr val=\"");
+            PptxWriter.AppendHex6(sb, new Argb(s.color));
+            sb.Append("\"/></a:solidFill></c:spPr>");
         }
         if (s != null && (s.showValues >= 0 || s.labelFormat != "")) {
             sb.Append("<c:dLbls>");
@@ -1295,47 +1418,48 @@ public partial class PptxWriter {
                 XmlDocument.EscapeAttr(sb, s.labelFormat);
                 sb.Append("\" sourceLinked=\"0\"/>");
             }
-            if (s.showValues >= 0) { sb.Append("<c:showVal val=\"" + s.showValues.ToString() + "\"/>"); }
+            if (s.showValues >= 0) { sb.Append("<c:showVal val=\"").Append(s.showValues).Append("\"/>"); }
             sb.Append("</c:dLbls>");
         }
         int cnt = (s != null && s.values != null) ? s.values.Count : 0;
         if (cnt > 0) {
             if (isScatter) {
-                sb.Append("<c:xVal><c:numLit><c:formatCode>General</c:formatCode><c:ptCount val=\"" + cnt.ToString() + "\"/>");
+                sb.Append("<c:xVal><c:numLit><c:formatCode>General</c:formatCode><c:ptCount val=\"").Append(cnt).Append("\"/>");
                 for (int i = 0; i < cnt; i = i + 1) {
                     double xv = (double)(i + 1);
                     if (ch.categories != null && i < ch.categories.Count) {
                         double parsed = 0.0;
                         if (double.TryParse(ch.categories[i], out parsed) && (parsed - parsed) == 0.0) { xv = parsed; }
                     }
-                    sb.Append("<c:pt idx=\"" + i.ToString() + "\"><c:v>" + xv.ToString() + "</c:v></c:pt>");
+                    sb.Append("<c:pt idx=\"").Append(i).Append("\"><c:v>").Append(xv.ToString()).Append("</c:v></c:pt>");
                 }
-                sb.Append("</c:numLit></c:xVal>");
-                sb.Append("<c:yVal><c:numLit><c:formatCode>");
+                sb.Append("</c:numLit></c:xVal><c:yVal><c:numLit><c:formatCode>");
                 XmlDocument.EscapeText(sb, s.numberFormat);
-                sb.Append("</c:formatCode><c:ptCount val=\"" + cnt.ToString() + "\"/>");
+                sb.Append("</c:formatCode><c:ptCount val=\"").Append(cnt).Append("\"/>");
                 for (int i = 0; i < cnt; i = i + 1) {
                     double yv = s.values[i];
                     if ((yv - yv) != 0.0) { yv = 0.0; }
-                    sb.Append("<c:pt idx=\"" + i.ToString() + "\"><c:v>" + yv.ToString() + "</c:v></c:pt>");
+                    sb.Append("<c:pt idx=\"").Append(i).Append("\"><c:v>").Append(yv.ToString()).Append("</c:v></c:pt>");
                 }
                 sb.Append("</c:numLit></c:yVal>");
             } else {
-                sb.Append("<c:cat><c:strLit><c:ptCount val=\"" + cnt.ToString() + "\"/>");
+                sb.Append("<c:cat><c:strLit><c:ptCount val=\"").Append(cnt).Append("\"/>");
                 for (int i = 0; i < cnt; i = i + 1) {
-                    string cat = (ch.categories != null && i < ch.categories.Count) ? ch.categories[i] : ("项" + (i + 1).ToString());
-                    sb.Append("<c:pt idx=\"" + i.ToString() + "\"><c:v>");
-                    XmlDocument.EscapeText(sb, cat);
+                    sb.Append("<c:pt idx=\"").Append(i).Append("\"><c:v>");
+                    if (ch.categories != null && i < ch.categories.Count) {
+                        XmlDocument.EscapeText(sb, ch.categories[i]);
+                    } else {
+                        sb.Append("项").Append(i + 1);
+                    }
                     sb.Append("</c:v></c:pt>");
                 }
-                sb.Append("</c:strLit></c:cat>");
-                sb.Append("<c:val><c:numLit><c:formatCode>");
+                sb.Append("</c:strLit></c:cat><c:val><c:numLit><c:formatCode>");
                 XmlDocument.EscapeText(sb, s.numberFormat);
-                sb.Append("</c:formatCode><c:ptCount val=\"" + cnt.ToString() + "\"/>");
+                sb.Append("</c:formatCode><c:ptCount val=\"").Append(cnt).Append("\"/>");
                 for (int i = 0; i < cnt; i = i + 1) {
                     double val = s.values[i];
                     if ((val - val) != 0.0) { val = 0.0; }
-                    sb.Append("<c:pt idx=\"" + i.ToString() + "\"><c:v>" + val.ToString() + "</c:v></c:pt>");
+                    sb.Append("<c:pt idx=\"").Append(i).Append("\"><c:v>").Append(val.ToString()).Append("</c:v></c:pt>");
                 }
                 sb.Append("</c:numLit></c:val>");
             }
@@ -1344,7 +1468,7 @@ public partial class PptxWriter {
     }
 
     private string ChartXml(PptChart ch) {
-        StringBuilder sb = new StringBuilder();
+        StringBuilder sb = new StringBuilder(2048);
         sb.Append(PptxWriter.Head());
         sb.Append("<c:chartSpace xmlns:c=\"http://schemas.openxmlformats.org/drawingml/2006/chart\" xmlns:a=\"" +
             PptxWriter.ANs() + "\" xmlns:r=\"" + PptxWriter.RNs() + "\">");

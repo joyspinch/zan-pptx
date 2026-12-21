@@ -21,12 +21,22 @@ public class PptCustomPath {
         this.noStroke = false;
     }
 
+    public PptCustomPath(int initialCap) {
+        int cap = initialCap > 8 ? initialCap : 8;
+        this.xs = new List<double>(cap);
+        this.ys = new List<double>(cap);
+        this.closed = false;
+        this.noFill = false;
+        this.noStroke = false;
+    }
+
     public PptCustomPath Clone() {
-        PptCustomPath dst = new PptCustomPath();
+        int n = this.xs.Count < this.ys.Count ? this.xs.Count : this.ys.Count;
+        PptCustomPath dst = new PptCustomPath(n);
         dst.closed = this.closed;
         dst.noFill = this.noFill;
         dst.noStroke = this.noStroke;
-        for (int i = 0; i < this.xs.Count && i < this.ys.Count; i = i + 1) {
+        for (int i = 0; i < n; i = i + 1) {
             dst.xs.Add(this.xs[i]);
             dst.ys.Add(this.ys[i]);
         }
@@ -37,17 +47,65 @@ public class PptCustomPath {
         px = 0.0;
         py = 0.0;
         if (ptNode == null) { return false; }
+        string sx = ptNode.Attr("x");
+        if (sx == null) { return false; }
+        string sy = ptNode.Attr("y");
+        if (sy == null) { return false; }
         long vx = 0;
         long vy = 0;
-        if (!PptxXml.TryParseLong(ptNode.AttrOr("x", ""), out vx)) { return false; }
-        if (!PptxXml.TryParseLong(ptNode.AttrOr("y", ""), out vy)) { return false; }
+        if (!PptxXml.TryParseLong(sx, out vx)) { return false; }
+        if (!PptxXml.TryParseLong(sy, out vy)) { return false; }
         px = (double)vx;
         py = (double)vy;
         return true;
     }
 
-    // Flatten once for the editor and PDF. Estimate curvature in display pixels at
-    // 200% (9525 EMU per pixel at 96 dpi), independent of the path coordinate grid.
+    static XmlNode FirstPtChild(XmlNode cmd) {
+        List<XmlNode> kids = cmd.children;
+        if (kids == null) { return null; }
+        for (int i = 0; i < kids.Count; i = i + 1) {
+            XmlNode c = kids[i];
+            if (c.kind == 0 && XmlNode.MatchesLocal(c.name, "pt")) {
+                return c;
+            }
+        }
+        return null;
+    }
+
+    static bool FirstTwoPts(XmlNode cmd, out XmlNode p0, out XmlNode p1) {
+        p0 = null;
+        p1 = null;
+        List<XmlNode> kids = cmd.children;
+        if (kids == null) { return false; }
+        int found = 0;
+        for (int i = 0; i < kids.Count; i = i + 1) {
+            XmlNode c = kids[i];
+            if (c.kind == 0 && XmlNode.MatchesLocal(c.name, "pt")) {
+                if (found == 0) { p0 = c; found = 1; }
+                else { p1 = c; return true; }
+            }
+        }
+        return false;
+    }
+
+    static bool FirstThreePts(XmlNode cmd, out XmlNode p0, out XmlNode p1, out XmlNode p2) {
+        p0 = null;
+        p1 = null;
+        p2 = null;
+        List<XmlNode> kids = cmd.children;
+        if (kids == null) { return false; }
+        int found = 0;
+        for (int i = 0; i < kids.Count; i = i + 1) {
+            XmlNode c = kids[i];
+            if (c.kind == 0 && XmlNode.MatchesLocal(c.name, "pt")) {
+                if (found == 0) { p0 = c; found = 1; }
+                else if (found == 1) { p1 = c; found = 2; }
+                else { p2 = c; return true; }
+            }
+        }
+        return false;
+    }
+
     private static double PixelScale(long grid, double emu) {
         double pixels = emu > 0.0 ? emu / 4762.5 : 2048.0;
         if (grid > 0) { return pixels / (double)grid; }
@@ -55,11 +113,9 @@ public class PptCustomPath {
     }
 
     private static int Segments(double deviation) {
-        // Linear interpolation error <= max |p''| / (8 n^2). Limit expansion per command.
         return (int)Math.Ceiling(Math.Min(256.0, Math.Max(1.0, Math.Sqrt(deviation / 0.2))));
     }
 
-    // DrawingML angles specify a ray from the centre, not the ellipse parameter.
     private static double Parameter(double angle, double rx, double ry) {
         return Math.Atan2(rx * Math.Sin(angle), ry * Math.Cos(angle));
     }
@@ -69,42 +125,50 @@ public class PptCustomPath {
         List<PptCustomPath> result = new List<PptCustomPath>();
         if (custGeomNode == null) { return result; }
         XmlNode pathLst = custGeomNode.Element("pathLst");
-        if (pathLst == null) { return result; }
-        List<XmlNode> pathNodes = pathLst.Elements("path");
-        for (int pi = 0; pi < pathNodes.Count; pi = pi + 1) {
-            XmlNode pn = pathNodes[pi];
+        if (pathLst == null || pathLst.children == null) { return result; }
+        List<XmlNode> lstKids = pathLst.children;
+        List<PptCustomPath> localPaths = new List<PptCustomPath>(4);
+
+        for (int pi = 0; pi < lstKids.Count; pi = pi + 1) {
+            XmlNode pn = lstKids[pi];
+            if (pn.kind != 0 || !XmlNode.MatchesLocal(pn.name, "path")) { continue; }
+
             long rawW = 0;
             long rawH = 0;
-            PptxXml.TryParseLong(pn.AttrOr("w", "0"), out rawW);
-            PptxXml.TryParseLong(pn.AttrOr("h", "0"), out rawH);
+            string wStr = pn.Attr("w");
+            if (wStr != null) { PptxXml.TryParseLong(wStr, out rawW); }
+            string hStr = pn.Attr("h");
+            if (hStr != null) { PptxXml.TryParseLong(hStr, out rawH); }
             double sx = PixelScale(rawW, fallbackW);
             double sy = PixelScale(rawH, fallbackH);
-            string fillAttr = pn.AttrOr("fill", "");
-            string strokeAttr = pn.AttrOr("stroke", "");
-            bool noFill = fillAttr == "none";
-            bool noStroke = strokeAttr == "0" || strokeAttr == "false";
+            string fillAttr = pn.Attr("fill");
+            string strokeAttr = pn.Attr("stroke");
+            bool noFill = fillAttr != null && fillAttr == "none";
+            bool noStroke = strokeAttr != null && (strokeAttr == "0" || strokeAttr == "false");
 
-            List<PptCustomPath> localPaths = new List<PptCustomPath>();
+            localPaths.Clear();
             PptCustomPath cur = null;
             double curX = 0.0;
             double curY = 0.0;
             double maxX = 0.0;
             double maxY = 0.0;
 
-            List<XmlNode> cmds = pn.ElementChildren();
-            for (int ci = 0; ci < cmds.Count; ci = ci + 1) {
+            List<XmlNode> cmds = pn.children;
+            int cmdCount = cmds != null ? cmds.Count : 0;
+            for (int ci = 0; ci < cmdCount; ci = ci + 1) {
                 XmlNode cmd = cmds[ci];
-                string cln = cmd.LocalName();
-                if (cln == "moveTo") {
+                if (cmd.kind != 0) { continue; }
+                string qn = cmd.name;
+                if (XmlNode.MatchesLocal(qn, "moveTo")) {
                     if (cur != null && cur.xs.Count >= 2) {
                         localPaths.Add(cur);
                     }
-                    cur = new PptCustomPath();
+                    cur = new PptCustomPath(32);
                     cur.noFill = noFill;
                     cur.noStroke = noStroke;
                     double mx = 0.0;
                     double my = 0.0;
-                    if (PptCustomPath.ParsePt(cmd.Element("pt"), out mx, out my)) {
+                    if (PptCustomPath.ParsePt(PptCustomPath.FirstPtChild(cmd), out mx, out my)) {
                         cur.xs.Add(mx);
                         cur.ys.Add(my);
                         curX = mx;
@@ -112,15 +176,15 @@ public class PptCustomPath {
                         if (mx > maxX) { maxX = mx; }
                         if (my > maxY) { maxY = my; }
                     }
-                } else if (cln == "lnTo") {
+                } else if (XmlNode.MatchesLocal(qn, "lnTo")) {
                     if (cur == null) {
-                        cur = new PptCustomPath();
+                        cur = new PptCustomPath(32);
                         cur.noFill = noFill;
                         cur.noStroke = noStroke;
                     }
                     double lx = 0.0;
                     double ly = 0.0;
-                    if (PptCustomPath.ParsePt(cmd.Element("pt"), out lx, out ly)) {
+                    if (PptCustomPath.ParsePt(PptCustomPath.FirstPtChild(cmd), out lx, out ly)) {
                         cur.xs.Add(lx);
                         cur.ys.Add(ly);
                         curX = lx;
@@ -128,28 +192,31 @@ public class PptCustomPath {
                         if (lx > maxX) { maxX = lx; }
                         if (ly > maxY) { maxY = ly; }
                     }
-                } else if (cln == "cubicBezTo") {
+                } else if (XmlNode.MatchesLocal(qn, "cubicBezTo")) {
                     if (cur == null) { continue; }
-                    List<XmlNode> pts = cmd.Elements("pt");
-                    if (pts.Count >= 3) {
+                    XmlNode pt0 = null; XmlNode pt1 = null; XmlNode pt2 = null;
+                    if (PptCustomPath.FirstThreePts(cmd, out pt0, out pt1, out pt2)) {
                         double x1 = 0.0; double y1 = 0.0;
                         double x2 = 0.0; double y2 = 0.0;
                         double x3 = 0.0; double y3 = 0.0;
-                        if (PptCustomPath.ParsePt(pts[0], out x1, out y1)
-                            && PptCustomPath.ParsePt(pts[1], out x2, out y2)
-                            && PptCustomPath.ParsePt(pts[2], out x3, out y3)) {
+                        if (PptCustomPath.ParsePt(pt0, out x1, out y1)
+                            && PptCustomPath.ParsePt(pt1, out x2, out y2)
+                            && PptCustomPath.ParsePt(pt2, out x3, out y3)) {
                             double x0 = curX;
                             double y0 = curY;
                             double dx = sx * Math.Max(Math.Abs(x0 - 2.0 * x1 + x2), Math.Abs(x1 - 2.0 * x2 + x3));
                             double dy = sy * Math.Max(Math.Abs(y0 - 2.0 * y1 + y2), Math.Abs(y1 - 2.0 * y2 + y3));
                             int segs = Segments(0.75 * Math.Sqrt(dx * dx + dy * dy));
+                            List<double> cxs = cur.xs;
+                            List<double> cys = cur.ys;
+                            double dSegs = (double)segs;
                             for (int s = 1; s <= segs; s = s + 1) {
-                                double t = (double)s / (double)segs;
+                                double t = (double)s / dSegs;
                                 double u = 1.0 - t;
                                 double bx = u * u * u * x0 + 3.0 * u * u * t * x1 + 3.0 * u * t * t * x2 + t * t * t * x3;
                                 double by = u * u * u * y0 + 3.0 * u * u * t * y1 + 3.0 * u * t * t * y2 + t * t * t * y3;
-                                cur.xs.Add(bx);
-                                cur.ys.Add(by);
+                                cxs.Add(bx);
+                                cys.Add(by);
                                 if (bx > maxX) { maxX = bx; }
                                 if (by > maxY) { maxY = by; }
                             }
@@ -157,26 +224,29 @@ public class PptCustomPath {
                             curY = y3;
                         }
                     }
-                } else if (cln == "quadBezTo") {
+                } else if (XmlNode.MatchesLocal(qn, "quadBezTo")) {
                     if (cur == null) { continue; }
-                    List<XmlNode> pts = cmd.Elements("pt");
-                    if (pts.Count >= 2) {
+                    XmlNode pt0 = null; XmlNode pt1 = null;
+                    if (PptCustomPath.FirstTwoPts(cmd, out pt0, out pt1)) {
                         double x1 = 0.0; double y1 = 0.0;
                         double x2 = 0.0; double y2 = 0.0;
-                        if (PptCustomPath.ParsePt(pts[0], out x1, out y1)
-                            && PptCustomPath.ParsePt(pts[1], out x2, out y2)) {
+                        if (PptCustomPath.ParsePt(pt0, out x1, out y1)
+                            && PptCustomPath.ParsePt(pt1, out x2, out y2)) {
                             double x0 = curX;
                             double y0 = curY;
                             double dx = sx * (x0 - 2.0 * x1 + x2);
                             double dy = sy * (y0 - 2.0 * y1 + y2);
                             int segs = Segments(0.25 * Math.Sqrt(dx * dx + dy * dy));
+                            List<double> cxs = cur.xs;
+                            List<double> cys = cur.ys;
+                            double dSegs = (double)segs;
                             for (int s = 1; s <= segs; s = s + 1) {
-                                double t = (double)s / (double)segs;
+                                double t = (double)s / dSegs;
                                 double u = 1.0 - t;
                                 double bx = u * u * x0 + 2.0 * u * t * x1 + t * t * x2;
                                 double by = u * u * y0 + 2.0 * u * t * y1 + t * t * y2;
-                                cur.xs.Add(bx);
-                                cur.ys.Add(by);
+                                cxs.Add(bx);
+                                cys.Add(by);
                                 if (bx > maxX) { maxX = bx; }
                                 if (by > maxY) { maxY = by; }
                             }
@@ -184,13 +254,17 @@ public class PptCustomPath {
                             curY = y2;
                         }
                     }
-                } else if (cln == "arcTo") {
+                } else if (XmlNode.MatchesLocal(qn, "arcTo")) {
                     if (cur == null) { continue; }
                     long wRL = 0; long hRL = 0; long stL = 0; long swL = 0;
-                    if (PptxXml.TryParseLong(cmd.AttrOr("wR", "0"), out wRL)
-                        && PptxXml.TryParseLong(cmd.AttrOr("hR", "0"), out hRL)
-                        && PptxXml.TryParseLong(cmd.AttrOr("stAng", "0"), out stL)
-                        && PptxXml.TryParseLong(cmd.AttrOr("swAng", "0"), out swL)
+                    string wrS = cmd.Attr("wR");
+                    string hrS = cmd.Attr("hR");
+                    string stS = cmd.Attr("stAng");
+                    string swS = cmd.Attr("swAng");
+                    if ((wrS == null || PptxXml.TryParseLong(wrS, out wRL))
+                        && (hrS == null || PptxXml.TryParseLong(hrS, out hRL))
+                        && (stS == null || PptxXml.TryParseLong(stS, out stL))
+                        && (swS == null || PptxXml.TryParseLong(swS, out swL))
                         && wRL > 0 && hRL > 0) {
                         double wr = (double)wRL;
                         double hr = (double)hRL;
@@ -206,19 +280,22 @@ public class PptCustomPath {
                         double acx = curX - wr * Math.Cos(stRad);
                         double acy = curY - hr * Math.Sin(stRad);
                         int segs = Math.Max(4, Segments(swRad * swRad * Math.Max(wr * sx, hr * sy) / 8.0));
+                        List<double> cxs = cur.xs;
+                        List<double> cys = cur.ys;
+                        double dSegs = (double)segs;
                         for (int s = 1; s <= segs; s = s + 1) {
-                            double a = stRad + swRad * ((double)s / (double)segs);
+                            double a = stRad + swRad * ((double)s / dSegs);
                             double ax = acx + wr * Math.Cos(a);
                             double ay = acy + hr * Math.Sin(a);
-                            cur.xs.Add(ax);
-                            cur.ys.Add(ay);
+                            cxs.Add(ax);
+                            cys.Add(ay);
                             if (ax > maxX) { maxX = ax; }
                             if (ay > maxY) { maxY = ay; }
                         }
                         curX = acx + wr * Math.Cos(stRad + swRad);
                         curY = acy + hr * Math.Sin(stRad + swRad);
                     }
-                } else if (cln == "close") {
+                } else if (XmlNode.MatchesLocal(qn, "close")) {
                     if (cur != null) {
                         cur.closed = true;
                         if (cur.xs.Count >= 2) {
@@ -238,9 +315,12 @@ public class PptCustomPath {
             if (ph <= 0.0) { ph = 1.0; }
             for (int li = 0; li < localPaths.Count; li = li + 1) {
                 PptCustomPath lp = localPaths[li];
-                for (int k = 0; k < lp.xs.Count && k < lp.ys.Count; k = k + 1) {
-                    lp.xs[k] = lp.xs[k] / pw;
-                    lp.ys[k] = lp.ys[k] / ph;
+                List<double> lxs = lp.xs;
+                List<double> lys = lp.ys;
+                int nPts = lxs.Count < lys.Count ? lxs.Count : lys.Count;
+                for (int k = 0; k < nPts; k = k + 1) {
+                    lxs[k] = lxs[k] / pw;
+                    lys[k] = lys[k] / ph;
                 }
                 result.Add(lp);
             }
