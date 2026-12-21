@@ -211,105 +211,130 @@ public partial class PptxReader {
 
     // 元素的子节点原文（不含元素自身；"bodyPr 里的 autofit" 这类片段靠它留存）。
     public static string InnerXml(XmlNode n) {
-        if (n == null || n.children == null) { return ""; }
+        if (n == null) { return ""; }
+        List<XmlNode> chs = n.children;
+        if (chs == null || chs.Count == 0) { return ""; }
         StringBuilder sb = new StringBuilder();
-        for (int i = 0; i < n.children.Count; i = i + 1) {
-            XmlDocument.WriteNode(sb, n.children[i], 0, false);
+        int cnt = chs.Count;
+        for (int i = 0; i < cnt; i = i + 1) {
+            XmlDocument.WriteNode(sb, chs[i], 0, false);
         }
         return sb.ToString();
     }
 
-    // 元素的子节点原文（跳过指定局部名的子节点）。
+    // 元素的子节点原文（跳过指定局部名的子节点；全部跳过时零堆分配）。
     public static string InnerXmlExcept(XmlNode n, string[] skipNames) {
-        if (n == null || n.children == null) { return ""; }
-        StringBuilder sb = new StringBuilder();
-        for (int i = 0; i < n.children.Count; i = i + 1) {
-            string ln = n.children[i].LocalName();
+        if (n == null) { return ""; }
+        List<XmlNode> chs = n.children;
+        if (chs == null || chs.Count == 0) { return ""; }
+        StringBuilder sb = null;
+        int cnt = chs.Count;
+        int skLen = skipNames.Length;
+        for (int i = 0; i < cnt; i = i + 1) {
+            XmlNode c = chs[i];
+            string ln = c.LocalName();
             bool skip = false;
-            for (int k = 0; k < skipNames.Length; k = k + 1) {
+            for (int k = 0; k < skLen; k = k + 1) {
                 if (skipNames[k] == ln) { skip = true; break; }
             }
             if (skip) { continue; }
-            XmlDocument.WriteNode(sb, n.children[i], 0, false);
+            if (sb == null) { sb = new StringBuilder(); }
+            XmlDocument.WriteNode(sb, c, 0, false);
         }
-        return sb.ToString();
+        return sb == null ? "" : sb.ToString();
     }
 
-    // 元素上"未建模属性"的序列化串（" k=\"v\"" 形式；modeled 里的属性名跳过）。
-    // 属性名比对按本地名（"r:embed" 命中 modeled 里的 "embed"）——否则带前缀的
-    // 建模属性会漏进留存串，写侧重生成时出重复属性。
+    // 元素上"未建模属性"的序列化串（" k=\"v\"" 形式；modeled 里的属性名跳过；全建模时零物化零分配）。
     public static string AttrExtras(XmlNode n, string[] modeled) {
-        if (n == null || n.attrs == null) { return ""; }
-        StringBuilder sb = new StringBuilder();
-        for (int i = 0; i < n.attrs.Count; i = i + 1) {
-            string name = n.attrs[i].name;
-            string local = XmlNode.LocalNameOf(name);
+        if (n == null || n.AllAttrsModeled(modeled, true)) { return ""; }
+        List<XmlAttribute> list = n.attrs;
+        if (list == null || list.Count == 0) { return ""; }
+        StringBuilder sb = null;
+        int ac = list.Count;
+        int mLen = modeled.Length;
+        for (int i = 0; i < ac; i = i + 1) {
+            string name = list[i].name;
             bool skip = false;
-            for (int k = 0; k < modeled.Length; k = k + 1) {
-                if (modeled[k] == name || modeled[k] == local) { skip = true; break; }
+            for (int k = 0; k < mLen; k = k + 1) {
+                string mk = modeled[k];
+                if (mk == name || XmlNode.MatchesLocal(name, mk)) { skip = true; break; }
             }
             if (skip) { continue; }
             if (name.StartsWith("xmlns")) { continue; }
-            sb.Append(" " + name + "=\"" + PptxWriter.EscAttrV(n.attrs[i].value) + "\"");
+            if (sb == null) { sb = new StringBuilder(); }
+            sb.Append(" ").Append(name).Append("=\"").Append(PptxWriter.EscAttrV(list[i].value)).Append("\"");
         }
-        return sb.ToString();
+        return sb == null ? "" : sb.ToString();
     }
 
     // 部件根元素的附加命名空间属性（W10b）：写侧重生成根元素时补上，
     // 未建模原文片段里的前缀（mc:/p14:/a14: 等）才有定义。
     public void CaptureRootAttrs(string partPath, XmlNode root) {
         if (root == null || root.attrs == null) { return; }
-        StringBuilder sb = new StringBuilder();
+        StringBuilder sb = null;
         for (int i = 0; i < root.attrs.Count; i = i + 1) {
             string name = root.attrs[i].name;
             if (name == "xmlns:a" || name == "xmlns:r" || name == "xmlns:p") { continue; }
-            sb.Append(" " + name + "=\"" + PptxWriter.EscAttrV(root.attrs[i].value) + "\"");
+            if (sb == null) { sb = new StringBuilder(); }
+            sb.Append(" ").Append(name).Append("=\"").Append(PptxWriter.EscAttrV(root.attrs[i].value)).Append("\"");
         }
-        this.package.SetRootAttrExtras(partPath, sb.ToString());
+        this.package.SetRootAttrExtras(partPath, sb == null ? "" : sb.ToString());
     }
 
     // cSld 里 spTree 之前的未建模子元素（p:bg 等）原文。
     public static string CSldRawHead(XmlNode cSld, XmlNode spTree) {
         if (cSld == null) { return ""; }
-        StringBuilder sb = new StringBuilder();
-        List<XmlNode> kids = cSld.ElementChildren();
+        List<XmlNode> kids = cSld.children;
+        if (kids == null) { return ""; }
+        StringBuilder sb = null;
         for (int i = 0; i < kids.Count; i = i + 1) {
-            if (spTree != null && kids[i] == spTree) { break; }
-            sb.Append(PptxReader.RawXml(kids[i]));
+            XmlNode c = kids[i];
+            if (c.kind != 0) { continue; }
+            if (spTree != null && c == spTree) { break; }
+            if (sb == null) { sb = new StringBuilder(); }
+            XmlDocument.WriteNode(sb, c, 0, false);
         }
-        return sb.ToString();
+        return sb == null ? "" : sb.ToString();
     }
 
     // cSld 里 spTree 之后的未建模子元素（controls/extLst 等）原文。
     public static string CSldRawTail(XmlNode cSld, XmlNode spTree) {
         if (cSld == null) { return ""; }
-        StringBuilder sb = new StringBuilder();
-        List<XmlNode> kids = cSld.ElementChildren();
+        List<XmlNode> kids = cSld.children;
+        if (kids == null) { return ""; }
+        StringBuilder sb = null;
         bool after = spTree == null;
         for (int i = 0; i < kids.Count; i = i + 1) {
+            XmlNode c = kids[i];
+            if (c.kind != 0) { continue; }
             if (!after) {
-                if (kids[i] == spTree) { after = true; }
+                if (c == spTree) { after = true; }
                 continue;
             }
-            sb.Append(PptxReader.RawXml(kids[i]));
+            if (sb == null) { sb = new StringBuilder(); }
+            XmlDocument.WriteNode(sb, c, 0, false);
         }
-        return sb.ToString();
+        return sb == null ? "" : sb.ToString();
     }
 
     // sld 里 cSld 之后的未建模子元素（clrMapOvr/transition/timing 等）原文。
     public static string SldTailRaw(XmlNode sld, XmlNode cSld) {
         if (sld == null) { return ""; }
-        StringBuilder sb = new StringBuilder();
-        List<XmlNode> kids = sld.ElementChildren();
+        List<XmlNode> kids = sld.children;
+        if (kids == null) { return ""; }
+        StringBuilder sb = null;
         bool after = cSld == null;
         for (int i = 0; i < kids.Count; i = i + 1) {
+            XmlNode c = kids[i];
+            if (c.kind != 0) { continue; }
             if (!after) {
-                if (kids[i] == cSld) { after = true; }
+                if (c == cSld) { after = true; }
                 continue;
             }
-            sb.Append(PptxReader.RawXml(kids[i]));
+            if (sb == null) { sb = new StringBuilder(); }
+            XmlDocument.WriteNode(sb, c, 0, false);
         }
-        return sb.ToString();
+        return sb == null ? "" : sb.ToString();
     }
 
     static bool IsTransitionAlternateContent(XmlNode node) {
@@ -945,11 +970,13 @@ public partial class PptxReader {
         bool explicitNoFill = spPrNode != null && spPrNode.Element("noFill") != null;
         XmlNode lnNode = spPrNode != null ? spPrNode.Element("ln") : null;
         bool explicitNoLine = lnNode != null && lnNode.Element("noFill") != null;
-        List<XmlNode> kids = el.ElementChildren();
+        List<XmlNode> kids = el.children;
         StringBuilder styleSb = null;
         StringBuilder rawSb = null;
-        for (int i = 0; i < kids.Count; i = i + 1) {
+        int kc = kids != null ? kids.Count : 0;
+        for (int i = 0; i < kc; i = i + 1) {
             XmlNode n = kids[i];
+            if (n.kind != 0) { continue; }
             string ln = n.LocalName();
             if (ln == "nvSpPr" || ln == "nvPicPr") {
                 this.ParseNvPr(n, s);
@@ -958,16 +985,13 @@ public partial class PptxReader {
             } else if (ln == "txBody") {
                 s.txBody = this.ParseTxBody(n);
             } else if (ln == "style") {
-                // 形状样式引用（lnRef/fillRef 等）：原文保留（schema 位在 spPr 之后 txBody 之前），并解析主题默认色。
                 if (styleSb == null) { styleSb = new StringBuilder(); }
-                styleSb.Append(PptxReader.RawXml(n));
+                XmlDocument.WriteNode(styleSb, n, 0, false);
                 this.ApplyStyleRefColors(n, s, explicitNoFill, explicitNoLine);
             } else if (ln == "blipFill" || ln == "grpFill") {
-                // pic 的填充由 ParsePicFill 处理；其余填充静默丢弃。
             } else {
-                // 其他未建模子元素（extLst 等）：原文保留（末位）。
                 if (rawSb == null) { rawSb = new StringBuilder(); }
-                rawSb.Append(PptxReader.RawXml(n));
+                XmlDocument.WriteNode(rawSb, n, 0, false);
                 this.Warn("sp: 未建模子元素 <" + ln + "> 按原文保留");
             }
         }
@@ -977,9 +1001,11 @@ public partial class PptxReader {
 
     // nvSpPr/nvPicPr：cNvPr（id/name）+ cNvSpPr（txBox）+ nvPr（ph）。
     private void ParseNvPr(XmlNode el, PptShape s) {
-        List<XmlNode> kids = el.ElementChildren();
-        for (int i = 0; i < kids.Count; i = i + 1) {
+        List<XmlNode> kids = el.children;
+        int kc = kids != null ? kids.Count : 0;
+        for (int i = 0; i < kc; i = i + 1) {
             XmlNode n = kids[i];
+            if (n.kind != 0) { continue; }
             string ln = n.LocalName();
             if (ln == "cNvPr") {
                 int id = 0;
@@ -1019,11 +1045,16 @@ public partial class PptxReader {
 
     // spPr：a:xfrm（off/ext）+ a:prstGeom + 填充/线条颜色解析（含 theme schemeClr）。
     private void ParseSpPr(XmlNode el, PptShape s) {
-        List<XmlNode> kids = el.ElementChildren();
-        StringBuilder extraSb = new StringBuilder();
-        if (s.spPrExtra != null && s.spPrExtra.Length > 0) { extraSb.Append(s.spPrExtra); }
-        for (int i = 0; i < kids.Count; i = i + 1) {
+        List<XmlNode> kids = el.children;
+        StringBuilder extraSb = null;
+        if (s.spPrExtra != null && s.spPrExtra.Length > 0) {
+            extraSb = new StringBuilder();
+            extraSb.Append(s.spPrExtra);
+        }
+        int kc = kids != null ? kids.Count : 0;
+        for (int i = 0; i < kc; i = i + 1) {
             XmlNode n = kids[i];
+            if (n.kind != 0) { continue; }
             string ln = n.LocalName();
             if (ln == "xfrm") {
                 s.xfrm = this.ParseXfrm(n);
@@ -1038,8 +1069,10 @@ public partial class PptxReader {
                 if (cp != null && cp.Count > 0) {
                     s.customPaths = cp;
                 }
+                if (extraSb == null) { extraSb = new StringBuilder(); }
                 XmlDocument.WriteNode(extraSb, n, 0, false);
             } else if (ln == "solidFill") {
+                if (extraSb == null) { extraSb = new StringBuilder(); }
                 XmlDocument.WriteNode(extraSb, n, 0, false);
                 Argb fc = PptxReader.ResolveSchemeColorWithTheme(this.curPres, n, this.curClrMap, this.curThemeColors);
                 if (!fc.IsNone()) {
@@ -1047,6 +1080,7 @@ public partial class PptxReader {
                     s.fillArgb = fc.value;
                 }
             } else if (ln == "ln") {
+                if (extraSb == null) { extraSb = new StringBuilder(); }
                 XmlDocument.WriteNode(extraSb, n, 0, false);
                 int lw = 0;
                 if (PptxXml.TryParseInt(n.AttrOr("w", ""), out lw) && lw > 0) {
@@ -1061,6 +1095,7 @@ public partial class PptxReader {
                     }
                 }
             } else if (ln == "gradFill") {
+                if (extraSb == null) { extraSb = new StringBuilder(); }
                 XmlDocument.WriteNode(extraSb, n, 0, false);
                 XmlNode gsLst = n.Element("gsLst");
                 if (gsLst != null) {
@@ -1089,6 +1124,7 @@ public partial class PptxReader {
                     }
                 }
             } else if (ln == "effectLst") {
+                if (extraSb == null) { extraSb = new StringBuilder(); }
                 XmlDocument.WriteNode(extraSb, n, 0, false);
                 XmlNode shdw = n.Element("outerShdw");
                 if (shdw != null) {
@@ -1133,14 +1169,15 @@ public partial class PptxReader {
             } else if (ln == "noFill" || ln == "blipFill" ||
                        ln == "pattFill" || ln == "grpFill" ||
                        ln == "effectDag" || ln == "scene3d" || ln == "sp3d" || ln == "extLst") {
-                // 填充/效果：原文保留（写侧透传路径原样回写）。
+                if (extraSb == null) { extraSb = new StringBuilder(); }
                 XmlDocument.WriteNode(extraSb, n, 0, false);
             } else {
+                if (extraSb == null) { extraSb = new StringBuilder(); }
                 XmlDocument.WriteNode(extraSb, n, 0, false);
                 this.Warn("spPr: 未建模子元素 <" + ln + "> 按原文保留");
             }
         }
-        s.spPrExtra = extraSb.ToString();
+        s.spPrExtra = extraSb == null ? "" : extraSb.ToString();
         s.CaptureLoadedSpPrEffects();
     }
 
@@ -1211,16 +1248,17 @@ public partial class PptxReader {
     // p:txBody：bodyPr 摘要 + a:p 段落序列。
     public PptTextBody ParseTxBody(XmlNode el) {
         PptTextBody tb = new PptTextBody();
-        List<XmlNode> kids = el.ElementChildren();
-        for (int i = 0; i < kids.Count; i = i + 1) {
+        List<XmlNode> kids = el.children;
+        int kc = kids != null ? kids.Count : 0;
+        for (int i = 0; i < kc; i = i + 1) {
             XmlNode n = kids[i];
+            if (n.kind != 0) { continue; }
             string ln = n.LocalName();
             if (ln == "bodyPr") {
                 tb.anchor = n.AttrOr("anchor", "");
                 tb.bodyPrAttrs = PptxReader.AttrExtras(n, PptxReader.BodyPrModeled);
                 tb.bodyPrXml = PptxReader.InnerXml(n);
             } else if (ln == "lstStyle") {
-                // 文本体级样式表：本版不建模，原文保留。
                 tb.lstStyleXml = PptxReader.RawXml(n);
             } else if (ln == "p") {
                 tb.paras.Add(this.ParsePara(n));
@@ -1234,9 +1272,11 @@ public partial class PptxReader {
     // a:p：pPr + run 序列（a:r / a:br / a:fld）。
     public PptParagraph ParsePara(XmlNode el) {
         PptParagraph para = new PptParagraph();
-        List<XmlNode> kids = el.ElementChildren();
-        for (int i = 0; i < kids.Count; i = i + 1) {
+        List<XmlNode> kids = el.children;
+        int kc = kids != null ? kids.Count : 0;
+        for (int i = 0; i < kc; i = i + 1) {
             XmlNode n = kids[i];
+            if (n.kind != 0) { continue; }
             string ln = n.LocalName();
             if (ln == "pPr") {
                 this.ParseParaFormat(n, para.paraFormat, para);
@@ -1251,7 +1291,6 @@ public partial class PptxReader {
                 if (rPr != null) { this.ParseRunFormat(rPr, br.runFormat, br); }
                 para.runs.Add(br);
             } else if (ln == "fld") {
-                // 域文本（a:fld）：文本入模，元素原文留存（W10b 透传路径原样回写）。
                 PptRun fld = new PptRun();
                 fld.isFld = true;
                 fld.fldXml = PptxReader.RawXml(n);
@@ -1259,7 +1298,6 @@ public partial class PptxReader {
                 if (ft != null) { fld.text = PptxXml.CleanText(ft.InnerText()); }
                 para.runs.Add(fld);
             } else if (ln == "endParaRPr") {
-                // 段落标记格式：原文留存（W10b）。
                 para.endParaRPrXml = PptxReader.RawXml(n);
             } else {
                 this.Warn("a:p: 未支持的子元素 <" + ln + "> 跳过");
@@ -1276,10 +1314,12 @@ public partial class PptxReader {
         if (PptxXml.TryParseInt(el.AttrOr("indent", ""), out v)) { f.indent = v; f.hasIndent = true; }
         if (PptxXml.TryParseInt(el.AttrOr("lvl", ""), out v)) { f.lvl = v; f.hasLvl = true; }
         if (owner != null) { owner.pPrAttrs = PptxReader.AttrExtras(el, PptxReader.ParaModeled); }
-        List<XmlNode> kids = el.ElementChildren();
+        List<XmlNode> kids = el.children;
         StringBuilder pRawSb = null;
-        for (int i = 0; i < kids.Count; i = i + 1) {
+        int kc = kids != null ? kids.Count : 0;
+        for (int i = 0; i < kc; i = i + 1) {
             XmlNode n = kids[i];
+            if (n.kind != 0) { continue; }
             string ln = n.LocalName();
             if (ln == "lnSpc") {
                 XmlNode pct = n.Element("spcPct");
@@ -1344,21 +1384,36 @@ public partial class PptxReader {
 
     // a:r。
     public void ParseRun(XmlNode el, PptRun r) {
-        List<XmlNode> kids = el.ElementChildren();
+        List<XmlNode> kids = el.children;
+        string firstT = null;
         StringBuilder textSb = null;
-        for (int i = 0; i < kids.Count; i = i + 1) {
+        int kc = kids != null ? kids.Count : 0;
+        for (int i = 0; i < kc; i = i + 1) {
             XmlNode n = kids[i];
+            if (n.kind != 0) { continue; }
             string ln = n.LocalName();
             if (ln == "rPr") {
                 this.ParseRunFormat(n, r.runFormat, r);
             } else if (ln == "t") {
-                if (textSb == null) { textSb = new StringBuilder(); }
-                textSb.Append(PptxXml.CleanText(n.InnerText()));
+                string cleaned = PptxXml.CleanText(n.InnerText());
+                if (firstT == null && textSb == null) {
+                    firstT = cleaned;
+                } else {
+                    if (textSb == null) {
+                        textSb = new StringBuilder();
+                        if (firstT != null) { textSb.Append(firstT); firstT = null; }
+                    }
+                    textSb.Append(cleaned);
+                }
             } else {
                 this.Warn("a:r: 未支持的子元素 <" + ln + "> 跳过");
             }
         }
-        if (textSb != null) { r.text = r.text + textSb.ToString(); }
+        if (textSb != null) {
+            r.text = r.text.Length == 0 ? textSb.ToString() : (r.text + textSb.ToString());
+        } else if (firstT != null) {
+            r.text = r.text.Length == 0 ? firstT : (r.text + firstT);
+        }
     }
 
     // a:rPr（owner 承载未建模留存：属性串 + 子元素原文）。
@@ -1381,12 +1436,14 @@ public partial class PptxReader {
         int spcV = 0;
         if (PptxXml.TryParseInt(el.AttrOr("spc", ""), out spcV)) { f.spc = spcV; }
         if (owner != null) { owner.rPrAttrs = PptxReader.AttrExtras(el, PptxReader.RunModeled); }
-        List<XmlNode> kids = el.ElementChildren();
+        List<XmlNode> kids = el.children;
         StringBuilder lnSb = null;
         StringBuilder midSb = null;
         StringBuilder afterSb = null;
-        for (int i = 0; i < kids.Count; i = i + 1) {
+        int kc = kids != null ? kids.Count : 0;
+        for (int i = 0; i < kc; i = i + 1) {
             XmlNode n = kids[i];
+            if (n.kind != 0) { continue; }
             string ln = n.LocalName();
             if (ln == "solidFill") {
                 XmlNode srgb = n.Element("srgbClr");
@@ -1394,7 +1451,13 @@ public partial class PptxReader {
                 if (srgb != null) {
                     Argb got = Argb.None();
                     if (Argb.TryParse(srgb.AttrOr("val", ""), out got)) { f.color = got; }
-                    if (srgb.ElementChildren().Count > 0) {
+                    bool hasColorMods = false;
+                    List<XmlNode> srgbKids = srgb.children;
+                    int skc = srgbKids != null ? srgbKids.Count : 0;
+                    for (int si = 0; si < skc; si = si + 1) {
+                        if (srgbKids[si].kind == 0) { hasColorMods = true; break; }
+                    }
+                    if (hasColorMods) {
                         Argb mod = PptxReader.ResolveSchemeColorWithTheme(this.curPres, n, this.curClrMap, this.curThemeColors);
                         if (!mod.IsNone()) {
                             f.color = mod;
