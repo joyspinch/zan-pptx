@@ -1,4 +1,7 @@
+using System;
+using System.IO;
 using System.Collections.Generic;
+using Zan.Office.Core;
 
 namespace Zan.Pptx;
 
@@ -29,6 +32,7 @@ public class Presentation {
     public Dictionary<string, string> masterClrMap;
     // 主题配色是否被显式修改（false = 透传原 theme*.xml 字节；true = 用 themeColors 重写）。
     public bool themeDirty;
+    internal PptxPackage sourcePackage;
 
     public Presentation() {
         this.slideW = 12192000;
@@ -97,5 +101,36 @@ public class Presentation {
     // 幻灯片数量。
     public int SlideCount() {
         return this.slides.Count;
+    }
+
+    public static Presentation LoadBytes(byte[] data, out string error) {
+        PptxReader r = new PptxReader();
+        Presentation pres = r.Load(data);
+        error = r.error == null ? "" : r.error;
+        return pres;
+    }
+
+    public static Presentation Load(string path, out string error) {
+        error = "";
+        if (path == null || path == "" || !File.Exists(path)) {
+            error = "演示文稿路径不存在";
+            return null;
+        }
+        try {
+            return Presentation.LoadBytes(File.ReadAllBytes(path), out error);
+        } catch (Exception ex) {
+            error = ex.Message;
+            return null;
+        }
+    }
+
+    public byte[] ToBytes() {
+        PptxWriter w = new PptxWriter();
+        w.package = this.sourcePackage;
+        return w.Save(this);
+    }
+
+    public bool Save(string path, out string error) {
+        return OfficeFileSave.Write(path, this.ToBytes(), null, out error);
     }
 }

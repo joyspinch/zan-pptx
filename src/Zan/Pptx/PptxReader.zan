@@ -159,6 +159,7 @@ public partial class PptxReader {
 
         // 4) 包内模型。
         Presentation pres = new Presentation();
+        pres.sourcePackage = this.package;
         this.curPres = pres;
         this.curClrMap = pres.masterClrMap;
         this.curThemeColors = pres.themeColors;
