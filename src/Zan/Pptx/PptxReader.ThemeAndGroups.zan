@@ -1345,7 +1345,7 @@ public class PptRel {
     }
 }
 
-public class PptGroupTransform {
+internal class PptGroupTransform {
     public int gx;
     public int gy;
     public int gcx;
