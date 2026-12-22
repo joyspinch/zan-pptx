@@ -231,10 +231,7 @@ public partial class PptxReader {
     }
 
     private static int ClampByte(double v) {
-        int iv = Units.RoundHalfUp(v);
-        if (iv < 0) { return 0; }
-        if (iv > 255) { return 255; }
-        return iv;
+        return DetMath.Clamp(Units.RoundHalfUp(v), 0, 255);
     }
 
     private static void RgbToHsl(double r, double g, double b, out double h, out double s, out double l) {
