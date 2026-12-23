@@ -1,0 +1,135 @@
+using System;
+using System.Collections.Generic;
+using Zan.Office.Core;
+using Zan.Pptx;
+
+namespace PptxRoundtripGoldenTest;
+
+public class Program {
+    private static int failures = 0;
+
+    private static void Check(bool cond, string label) {
+        if (!cond) {
+            failures = failures + 1;
+            Console.WriteLine("FAIL: " + label);
+        }
+    }
+
+    private static PptTableCell MakeCell(string text) {
+        PptTableCell cell = new PptTableCell();
+        PptParagraph p = new PptParagraph();
+        PptRun r = new PptRun();
+        r.text = text;
+        p.runs.Add(r);
+        cell.txBody.paras.Add(p);
+        return cell;
+    }
+
+    public static void Main() {
+        Presentation pres = new Presentation();
+
+        byte[] pngBytes = new byte[] {
+            137, 80, 78, 71, 13, 10, 26, 10,
+            0, 0, 0, 13, 73, 72, 68, 82,
+            0, 0, 0, 1, 0, 0, 0, 1, 8, 2, 0, 0, 0, 144, 119, 83, 222,
+            0, 0, 0, 0, 73, 69, 78, 68, 174, 66, 96, 130
+        };
+        pres.AddImage("ppt/media/logo.png", "image/png", pngBytes);
+
+        Slide s1 = pres.AddSlide();
+        s1.notesText = "第一页演讲者备注：架构收敛总览";
+        PptShape titleBox = s1.AddTextBox(457200, 274638, 8229600, 1143000, "季度全栈收敛复盘");
+        if (titleBox.txBody != null && titleBox.txBody.paras.Count > 0 && titleBox.txBody.paras[0].runs.Count > 0) {
+            titleBox.txBody.paras[0].runs[0].runFormat.bold = PptTriState.On;
+            titleBox.txBody.paras[0].runs[0].runFormat.sz = 3200;
+        }
+        s1.AddShape("roundRect", 457200, 1600000, 3000000, 1200000);
+        s1.AddPicture(4000000, 1600000, 1200000, 1200000, "ppt/media/logo.png");
+
+        PptTable tbl = new PptTable();
+        tbl.xfrm = new PptXfrm(457200, 3100000, 6000000, 1500000);
+        tbl.colWidths.Add(3000000);
+        tbl.colWidths.Add(3000000);
+        tbl.dirty = true;
+        PptTableRow tr0 = new PptTableRow();
+        tr0.cells.Add(MakeCell("指标"));
+        tr0.cells.Add(MakeCell("达成值"));
+        tbl.rows.Add(tr0);
+        PptTableRow tr1 = new PptTableRow();
+        tr1.cells.Add(MakeCell("净减代码"));
+        tr1.cells.Add(MakeCell("-48475L"));
+        tbl.rows.Add(tr1);
+        s1.shapes.Add(tbl);
+        s1.EnsureAllShapeIds();
+        s1.AddAnimation(0, "fade", "onClick", 500);
+
+        Slide s2 = pres.AddSlide();
+        s2.notesText = "第二页图表备注";
+        List<string> cats = new List<string>();
+        cats.Add("Compiler"); cats.Add("Runtime"); cats.Add("Packages");
+        List<double> vals = new List<double>();
+        vals.Add(98.5); vals.Add(99.2); vals.Add(100.0);
+        s2.AddChart(PptChartKind.Bar, "模块覆盖率", cats, vals, 600000, 600000, 7200000, 4000000);
+
+        PptxWriter writer = new PptxWriter();
+        byte[] rawPptx = writer.Save(pres);
+        if (rawPptx == null) { Check(false, "rawPptx null"); return; }
+        Check(rawPptx.Length > 1024, "pptx save bytes");
+
+        PptxReader reader = new PptxReader();
+        Presentation loaded = reader.Load(rawPptx);
+        if (loaded == null) { Check(false, "loaded null"); return; }
+        Check(loaded.SlideCount() == 2, "pptx reload slide count");
+        PptImage img = loaded.FindImage("ppt/media/logo.png");
+        Check(img != null && img.data.Length == pngBytes.Length, "pptx image asset preserved");
+
+        Slide ls1 = loaded.slides[0];
+        Check(ls1.notesText == "第一页演讲者备注：架构收敛总览", "slide1 notes");
+        Check(ls1.ShapeCount() == 4, "slide1 4 shapes");
+
+        PptTable? ltbl = null;
+        for (int i = 0; i < ls1.shapes.Count; i = i + 1) {
+            if (ls1.shapes[i] is PptTable) {
+                ltbl = (PptTable)ls1.shapes[i];
+            }
+        }
+        if (ltbl == null) { Check(false, "ltbl null"); return; }
+        Check(ltbl.RowCount() == 2 && ltbl.ColCount() == 2, "slide1 table 2x2");
+        PptTableCell lc10 = ltbl.CellAt(1, 0);
+        PptTableCell lc11 = ltbl.CellAt(1, 1);
+        Check(lc10 != null && lc10.PlainText() == "净减代码" &&
+              lc11 != null && lc11.PlainText() == "-48475L", "slide1 table cell texts");
+
+        Slide ls2 = loaded.slides[1];
+        Check(ls2.notesText == "第二页图表备注" && ls2.ShapeCount() == 1, "slide2 shape count");
+        Check(ls2.shapes[0] is PptChart, "slide2 chart type");
+        if (ls2.shapes[0] is PptChart) {
+            PptChart lc = (PptChart)ls2.shapes[0];
+            Check(lc.title == "模块覆盖率" && lc.categories.Count == 3 && lc.series.Count == 1 &&
+                  lc.series[0].values[2] == 100.0, "slide2 chart series values");
+        }
+
+        Slide s3 = loaded.AddSlide();
+        s3.AddTextBox(500000, 500000, 5000000, 1000000, "新增第三页：加密归档");
+        if (lc11 != null && lc11.txBody != null && lc11.txBody.paras.Count > 0 && lc11.txBody.paras[0].runs.Count > 0) {
+            lc11.txBody.paras[0].runs[0].text = "-50000L";
+            ltbl.dirty = true;
+        }
+        byte[] encPptx = writer.SaveEncrypted(loaded, "PptxVault#2026");
+        if (encPptx == null) { Check(false, "encPptx null"); return; }
+        Check(OoxmlAgileCrypto.IsEncryptedPackage(encPptx), "pptx encrypted");
+        Check(reader.LoadWithPassword(encPptx, "WrongKey") == null, "pptx wrong password rejected");
+
+        Presentation decPres = reader.LoadWithPassword(encPptx, "PptxVault#2026");
+        if (decPres == null) { Check(false, "decPres null"); return; }
+        Check(decPres.SlideCount() == 3, "decrypted slide count 3");
+        PptTable? dtbl = null;
+        for (int i = 0; i < decPres.slides[0].shapes.Count; i = i + 1) {
+            if (decPres.slides[0].shapes[i] is PptTable) { dtbl = (PptTable)decPres.slides[0].shapes[i]; }
+        }
+        PptTableCell? dc11 = dtbl != null ? dtbl.CellAt(1, 1) : null;
+        Check(dc11 != null && dc11.PlainText() == "-50000L", "decrypted mutated table cell");
+        Console.WriteLine("pptx_roundtrip_crypto=ok");
+        Console.WriteLine("failures=" + Convert.ToString(failures));
+    }
+}

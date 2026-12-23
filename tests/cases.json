@@ -3,5 +3,10 @@
     "arc": true,
     "out": "tests/conformance/pptx_package_save.out",
     "src": "tests/conformance/pptx_package_save.zan"
+  },
+  "pptx_roundtrip_golden": {
+    "arc": true,
+    "out": "tests/conformance/pptx_roundtrip_golden.out",
+    "src": "tests/conformance/pptx_roundtrip_golden.zan"
   }
 }
