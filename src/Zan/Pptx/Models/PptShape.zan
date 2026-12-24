@@ -1,3 +1,4 @@
+using System.Text;
 using Zan.Office.Core;
 
 namespace Zan.Pptx;
@@ -239,12 +240,13 @@ public class PptTableCell {
 
     public string PlainText() {
         if (this.txBody == null || this.txBody.paras.Count == 0) { return ""; }
-        string res = "";
+        if (this.txBody.paras.Count == 1) { return this.txBody.paras[0].PlainText(); }
+        StringBuilder sb = new StringBuilder(64);
         for (int i = 0; i < this.txBody.paras.Count; i = i + 1) {
-            if (i > 0) { res = res + "\n"; }
-            res = res + this.txBody.paras[i].PlainText();
+            if (i > 0) { sb.Append('\n'); }
+            sb.Append(this.txBody.paras[i].PlainText());
         }
-        return res;
+        return sb.ToString();
     }
 
     public PptTableCell Clone() {
