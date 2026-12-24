@@ -1442,10 +1442,29 @@ public partial class PptxWriter {
         sb.Append("\"/></a:graphicData></a:graphic></p:graphicFrame>");
     }
 
-    private static void AppendTableBorderSide(StringBuilder sb, string side, int bwEmu, Argb borderColor) {
-        sb.Append("<a:").Append(side).Append(" w=\"").Append(bwEmu).Append("\"><a:solidFill><a:srgbClr val=\"");
-        PptxWriter.AppendHex6(sb, borderColor);
-        sb.Append("\"/></a:solidFill></a:").Append(side).Append(">");
+    private static void AppendTableBorderSideOpt(StringBuilder sb, string side,
+        Argb sideCol, double sideW, bool sideNone, Argb fallbackCol, double fallbackW) {
+        if (sideNone) {
+            sb.Append("<a:");
+            sb.Append(side);
+            sb.Append("><a:noFill/></a:");
+            sb.Append(side);
+            sb.Append(">");
+            return;
+        }
+        Argb effCol = !sideCol.IsNone() ? sideCol : fallbackCol;
+        if (effCol.IsNone()) { return; }
+        double effW = sideW > 0.0 ? sideW : fallbackW;
+        int bwEmu = effW > 0.0 ? Units.RoundHalfUp(Units.EmuFromPoints(effW)) : 12700;
+        sb.Append("<a:");
+        sb.Append(side);
+        sb.Append(" w=\"");
+        sb.Append(bwEmu);
+        sb.Append("\"><a:solidFill><a:srgbClr val=\"");
+        PptxWriter.AppendHex6(sb, effCol);
+        sb.Append("\"/></a:solidFill></a:");
+        sb.Append(side);
+        sb.Append(">");
     }
 
     private void TableFrameXml(StringBuilder sb, PptTable tbl, int autoId) {
@@ -1454,19 +1473,31 @@ public partial class PptxWriter {
         int y = tbl.xfrm != null ? tbl.xfrm.y : 1524000;
         int cx = tbl.xfrm != null ? tbl.xfrm.cx : 7620000;
         int cy = tbl.xfrm != null ? tbl.xfrm.cy : 2286000;
-        sb.Append("<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id=\"").Append(id).Append("\" name=\"");
+        sb.Append("<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id=\"");
+        sb.Append(id);
+        sb.Append("\" name=\"");
         if (tbl.name != null && tbl.name.Length > 0) {
             PptxWriter.AppendEscAttr(sb, tbl.name);
         } else {
-            sb.Append("Table ").Append(id);
+            sb.Append("Table ");
+            sb.Append(id);
         }
         sb.Append("\"/><p:cNvGraphicFramePr><a:graphicFrameLocks noGrp=\"1\"/></p:cNvGraphicFramePr><p:nvPr/></p:nvGraphicFramePr>");
-        sb.Append("<p:xfrm><a:off x=\"").Append(x).Append("\" y=\"").Append(y)
-            .Append("\"/><a:ext cx=\"").Append(cx).Append("\" cy=\"").Append(cy).Append("\"/></p:xfrm>");
+        sb.Append("<p:xfrm><a:off x=\"");
+        sb.Append(x);
+        sb.Append("\" y=\"");
+        sb.Append(y);
+        sb.Append("\"/><a:ext cx=\"");
+        sb.Append(cx);
+        sb.Append("\" cy=\"");
+        sb.Append(cy);
+        sb.Append("\"/></p:xfrm>");
         sb.Append("<a:graphic><a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/table\"><a:tbl><a:tblPr");
         if (tbl.firstRow) { sb.Append(" firstRow=\"1\""); }
+        if (tbl.lastRow) { sb.Append(" lastRow=\"1\""); }
         if (tbl.bandRow) { sb.Append(" bandRow=\"1\""); }
         if (tbl.firstCol) { sb.Append(" firstCol=\"1\""); }
+        if (tbl.lastCol) { sb.Append(" lastCol=\"1\""); }
         if (tbl.bandCol) { sb.Append(" bandCol=\"1\""); }
         if (tbl.tblStyleId != null && tbl.tblStyleId.Length > 0) {
             sb.Append("><a:tableStyleId>");
@@ -1481,14 +1512,18 @@ public partial class PptxWriter {
         for (int c = 0; c < cols; c = c + 1) {
             int cw = c < tbl.colWidths.Count ? tbl.colWidths[c] : (cx / cols);
             if (cw <= 0) { cw = cx / cols; }
-            sb.Append("<a:gridCol w=\"").Append(cw).Append("\"/>");
+            sb.Append("<a:gridCol w=\"");
+            sb.Append(cw);
+            sb.Append("\"/>");
         }
         sb.Append("</a:tblGrid>");
         PptTableCell emptyCell = null;
         for (int r = 0; r < tbl.rows.Count; r = r + 1) {
             PptTableRow row = tbl.rows[r];
             int rh = row.heightEmu > 0 ? row.heightEmu : 370840;
-            sb.Append("<a:tr h=\"").Append(rh).Append("\">");
+            sb.Append("<a:tr h=\"");
+            sb.Append(rh);
+            sb.Append("\">");
             for (int c = 0; c < cols; c = c + 1) {
                 PptTableCell cell = null;
                 if (c < row.cells.Count) {
@@ -1498,8 +1533,16 @@ public partial class PptxWriter {
                     cell = emptyCell;
                 }
                 sb.Append("<a:tc");
-                if (cell.gridSpan > 1) { sb.Append(" gridSpan=\"").Append(cell.gridSpan).Append("\""); }
-                if (cell.rowSpan > 1) { sb.Append(" rowSpan=\"").Append(cell.rowSpan).Append("\""); }
+                if (cell.gridSpan > 1) {
+                    sb.Append(" gridSpan=\"");
+                    sb.Append(cell.gridSpan);
+                    sb.Append("\"");
+                }
+                if (cell.rowSpan > 1) {
+                    sb.Append(" rowSpan=\"");
+                    sb.Append(cell.rowSpan);
+                    sb.Append("\"");
+                }
                 if (cell.hMerge) { sb.Append(" hMerge=\"1\""); }
                 if (cell.vMerge) { sb.Append(" vMerge=\"1\""); }
                 sb.Append(">");
@@ -1531,13 +1574,18 @@ public partial class PptxWriter {
                     sb.Append(" anchorCtr=\"1\"");
                 }
                 sb.Append(">");
-                if (!cell.borderColor.IsNone()) {
-                    int bwEmu = cell.borderWidthPt > 0.0 ? Units.RoundHalfUp(Units.EmuFromPoints(cell.borderWidthPt)) : 12700;
-                    PptxWriter.AppendTableBorderSide(sb, "lnL", bwEmu, cell.borderColor);
-                    PptxWriter.AppendTableBorderSide(sb, "lnR", bwEmu, cell.borderColor);
-                    PptxWriter.AppendTableBorderSide(sb, "lnT", bwEmu, cell.borderColor);
-                    PptxWriter.AppendTableBorderSide(sb, "lnB", bwEmu, cell.borderColor);
-                }
+                PptxWriter.AppendTableBorderSideOpt(sb, "lnL",
+                    cell.borderLeftColor, cell.borderLeftWidthPt, cell.borderLeftNone,
+                    cell.borderColor, cell.borderWidthPt);
+                PptxWriter.AppendTableBorderSideOpt(sb, "lnR",
+                    cell.borderRightColor, cell.borderRightWidthPt, cell.borderRightNone,
+                    cell.borderColor, cell.borderWidthPt);
+                PptxWriter.AppendTableBorderSideOpt(sb, "lnT",
+                    cell.borderTopColor, cell.borderTopWidthPt, cell.borderTopNone,
+                    cell.borderColor, cell.borderWidthPt);
+                PptxWriter.AppendTableBorderSideOpt(sb, "lnB",
+                    cell.borderBottomColor, cell.borderBottomWidthPt, cell.borderBottomNone,
+                    cell.borderColor, cell.borderWidthPt);
                 if (!cell.fillColor.IsNone()) {
                     sb.Append("<a:solidFill><a:srgbClr val=\"");
                     PptxWriter.AppendHex6(sb, cell.fillColor);

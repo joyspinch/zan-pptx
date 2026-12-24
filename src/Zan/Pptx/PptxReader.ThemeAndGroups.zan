@@ -910,6 +910,29 @@ public partial class PptxReader {
         ReadChartLabels(series, ser.Element("dLbls"));
     }
 
+    private static void ParseTableBorderSide(XmlNode tcPr, string sideName, Presentation pres,
+        Dictionary<string, string> clrMap, Dictionary<string, int> themeColors,
+        out Argb col, out double widthPt, out bool isNone) {
+        col = Argb.None();
+        widthPt = 0.0;
+        isNone = false;
+        if (tcPr == null) { return; }
+        XmlNode ln = tcPr.Element(sideName);
+        if (ln == null) { return; }
+        if (ln.Element("noFill") != null) {
+            isNone = true;
+            return;
+        }
+        int lwEmu = 0;
+        if (PptxXml.TryParseInt(ln.AttrOr("w", "0"), out lwEmu) && lwEmu > 0) {
+            widthPt = Units.PointsFromEmu(lwEmu);
+        }
+        XmlNode lnFill = ln.Element("solidFill");
+        if (lnFill != null) {
+            col = PptxReader.ResolveSchemeColorWithTheme(pres, lnFill, clrMap, themeColors);
+        }
+    }
+
     private PptTable TryParseTableFrame(XmlNode frame, Presentation pres) {
         if (frame == null) { return null; }
         XmlNode graphic = frame.Element("graphic");
@@ -941,12 +964,16 @@ public partial class PptxReader {
         XmlNode tblPr = tblEl.Element("tblPr");
         if (tblPr != null) {
             string fr = tblPr.AttrOr("firstRow", "");
+            string lr = tblPr.AttrOr("lastRow", "");
             string br = tblPr.AttrOr("bandRow", "");
             string fc = tblPr.AttrOr("firstCol", "");
+            string lc = tblPr.AttrOr("lastCol", "");
             string bc = tblPr.AttrOr("bandCol", "");
             if (fr.Length > 0) { tbl.firstRow = (fr == "1" || fr == "true"); }
+            if (lr.Length > 0) { tbl.lastRow = (lr == "1" || lr == "true"); }
             if (br.Length > 0) { tbl.bandRow = (br == "1" || br == "true"); }
             if (fc.Length > 0) { tbl.firstCol = (fc == "1" || fc == "true"); }
+            if (lc.Length > 0) { tbl.lastCol = (lc == "1" || lc == "true"); }
             if (bc.Length > 0) { tbl.bandCol = (bc == "1" || bc == "true"); }
             XmlNode sidNode = tblPr.Element("tableStyleId");
             if (sidNode != null) { tbl.tblStyleId = sidNode.InnerText(); }
@@ -1019,19 +1046,26 @@ public partial class PptxReader {
                     if (fill != null) {
                         cell.fillColor = PptxReader.ResolveSchemeColorWithTheme(pres, fill, this.curClrMap, this.curThemeColors);
                     }
-                    XmlNode ln = tcPr.Element("lnL");
-                    if (ln == null) { ln = tcPr.Element("lnT"); }
-                    if (ln == null) { ln = tcPr.Element("lnR"); }
-                    if (ln == null) { ln = tcPr.Element("lnB"); }
-                    if (ln != null) {
-                        int lwEmu = 0;
-                        if (PptxXml.TryParseInt(ln.AttrOr("w", "0"), out lwEmu) && lwEmu > 0) {
-                            cell.borderWidthPt = Units.PointsFromEmu(lwEmu);
-                        }
-                        XmlNode lnFill = ln.Element("solidFill");
-                        if (lnFill != null) {
-                            cell.borderColor = PptxReader.ResolveSchemeColorWithTheme(pres, lnFill, this.curClrMap, this.curThemeColors);
-                        }
+                    PptxReader.ParseTableBorderSide(tcPr, "lnL", pres, this.curClrMap, this.curThemeColors,
+                        out cell.borderLeftColor, out cell.borderLeftWidthPt, out cell.borderLeftNone);
+                    PptxReader.ParseTableBorderSide(tcPr, "lnR", pres, this.curClrMap, this.curThemeColors,
+                        out cell.borderRightColor, out cell.borderRightWidthPt, out cell.borderRightNone);
+                    PptxReader.ParseTableBorderSide(tcPr, "lnT", pres, this.curClrMap, this.curThemeColors,
+                        out cell.borderTopColor, out cell.borderTopWidthPt, out cell.borderTopNone);
+                    PptxReader.ParseTableBorderSide(tcPr, "lnB", pres, this.curClrMap, this.curThemeColors,
+                        out cell.borderBottomColor, out cell.borderBottomWidthPt, out cell.borderBottomNone);
+                    if (!cell.borderLeftNone && (!cell.borderLeftColor.IsNone() || cell.borderLeftWidthPt > 0.0)) {
+                        cell.borderColor = cell.borderLeftColor;
+                        cell.borderWidthPt = cell.borderLeftWidthPt;
+                    } else if (!cell.borderTopNone && (!cell.borderTopColor.IsNone() || cell.borderTopWidthPt > 0.0)) {
+                        cell.borderColor = cell.borderTopColor;
+                        cell.borderWidthPt = cell.borderTopWidthPt;
+                    } else if (!cell.borderRightNone && (!cell.borderRightColor.IsNone() || cell.borderRightWidthPt > 0.0)) {
+                        cell.borderColor = cell.borderRightColor;
+                        cell.borderWidthPt = cell.borderRightWidthPt;
+                    } else if (!cell.borderBottomNone && (!cell.borderBottomColor.IsNone() || cell.borderBottomWidthPt > 0.0)) {
+                        cell.borderColor = cell.borderBottomColor;
+                        cell.borderWidthPt = cell.borderBottomWidthPt;
                     }
                 }
                 row.cells.Add(cell);
