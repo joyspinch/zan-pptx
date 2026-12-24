@@ -241,6 +241,16 @@ public partial class PptxWriter {
             PptxWriter.AppendEscAttr(sb, tb.anchor);
             sb.Append("\"");
         }
+        if (tb.numCol > 0) {
+            sb.Append(" numCol=\"");
+            sb.Append(tb.numCol);
+            sb.Append("\"");
+        }
+        if (tb.spcCol >= 0) {
+            sb.Append(" spcCol=\"");
+            sb.Append(tb.spcCol);
+            sb.Append("\"");
+        }
         if (rawOn && tb.bodyPrAttrs.Length > 0) { sb.Append(tb.bodyPrAttrs); }
         bool hasAutofit = tb.autofitKind >= 1 && tb.autofitKind <= 3;
         if (hasAutofit || bodyRaw.Length > 0) {

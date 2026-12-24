@@ -247,6 +247,8 @@ public class PptTableCell {
             ntb.rIns = this.txBody.rIns;
             ntb.bIns = this.txBody.bIns;
             ntb.wrap = this.txBody.wrap;
+            ntb.numCol = this.txBody.numCol;
+            ntb.spcCol = this.txBody.spcCol;
             ntb.autofitKind = this.txBody.autofitKind;
             ntb.fontScale = this.txBody.fontScale;
             ntb.lnSpcReduction = this.txBody.lnSpcReduction;

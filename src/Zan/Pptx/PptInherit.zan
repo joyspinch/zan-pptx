@@ -268,6 +268,8 @@ public class PptInherit {
         res.rIns = raw.rIns;
         res.bIns = raw.bIns;
         res.wrap = raw.wrap;
+        res.numCol = raw.numCol;
+        res.spcCol = raw.spcCol;
         res.autofitKind = raw.autofitKind;
         res.fontScale = raw.fontScale;
         res.lnSpcReduction = raw.lnSpcReduction;

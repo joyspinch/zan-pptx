@@ -11,6 +11,10 @@ public class PptTextBody {
     public int bIns;
     // 自动换行模式（a:bodyPr wrap 属性："square"/"none"；""=未设置）。
     public string wrap;
+    // 文本框分栏数（a:bodyPr numCol，1..16；0=未设置，按 1 栏处理）。
+    public int numCol;
+    // 文本框栏间距（a:bodyPr spcCol，EMU；-1=未设置）。
+    public int spcCol;
     // 自动调整模式：0=未设置，1=noAutofit，2=normAutofit，3=spAutoFit。
     public int autofitKind;
     // normAutofit 字号缩放比例（千分之一百分点，如 85000=85%；0=未设置）。
@@ -37,6 +41,8 @@ public class PptTextBody {
         this.rIns = -1;
         this.bIns = -1;
         this.wrap = "";
+        this.numCol = 0;
+        this.spcCol = -1;
         this.autofitKind = 0;
         this.fontScale = 0;
         this.lnSpcReduction = 0;
