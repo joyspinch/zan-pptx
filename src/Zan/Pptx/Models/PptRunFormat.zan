@@ -39,6 +39,10 @@ public class PptRunFormat {
     public int spc;
     // 大小写变换（cap 属性原文："none"/"small"/"all"；""=未设置）。
     public string cap;
+    // 下划线显式填充色（a:uFill/a:solidFill/a:srgbClr；None=未设置）。
+    public Argb uColor;
+    // 下划线解析后主题填充色（a:uFill/a:solidFill/a:schemeClr；None=未设置）。
+    public Argb resolvedUColor;
 
     public PptRunFormat() {
         this.lang = "";
@@ -56,6 +60,8 @@ public class PptRunFormat {
         this.baseline = 0;
         this.spc = 0;
         this.cap = "";
+        this.uColor = Argb.None();
+        this.resolvedUColor = Argb.None();
     }
 
     // 有效文本颜色：显式 srgbClr 优先，否则回落到已解析主题色 resolvedColor。
@@ -70,6 +76,12 @@ public class PptRunFormat {
         return this.resolvedHighlight;
     }
 
+    // 有效下划线自定义颜色：显式 srgbClr 优先，否则回落到已解析主题色 resolvedUColor。
+    public Argb EffectiveUnderlineColor() {
+        if (!this.uColor.IsNone()) { return this.uColor; }
+        return this.resolvedUColor;
+    }
+
     // 是否有任何已设字段（全空 = 不写 a:rPr）。
     public bool HasAny() {
         if (this.lang.Length > 0) { return true; }
@@ -78,6 +90,7 @@ public class PptRunFormat {
         if (this.sz != 0) { return true; }
         if (!this.color.IsNone()) { return true; }
         if (!this.highlight.IsNone()) { return true; }
+        if (!this.uColor.IsNone()) { return true; }
         if (this.fontName.Length > 0) { return true; }
         if (this.eastAsia.Length > 0) { return true; }
         if (this.underline.Length > 0) { return true; }
@@ -106,6 +119,8 @@ public class PptRunFormat {
         r.baseline = this.baseline;
         r.spc = this.spc;
         r.cap = this.cap;
+        r.uColor = this.uColor;
+        r.resolvedUColor = this.resolvedUColor;
         return r;
     }
 
@@ -172,6 +187,11 @@ public class PptRunFormat {
 
     public PptRunFormat SetCap(string val) {
         this.cap = val == null ? "" : val;
+        return this;
+    }
+
+    public PptRunFormat SetUnderlineColor(Argb c) {
+        this.uColor = c;
         return this;
     }
 }

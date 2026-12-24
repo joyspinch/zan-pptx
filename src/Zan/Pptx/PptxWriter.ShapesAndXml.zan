@@ -403,6 +403,11 @@ public partial class PptxWriter {
             sb.Append(f.defTabSz);
             sb.Append("\"");
         }
+        if (f.fontAlgn != null && f.fontAlgn.Length > 0) {
+            sb.Append(" fontAlgn=\"");
+            PptxWriter.AppendEscAttr(sb, f.fontAlgn);
+            sb.Append("\"");
+        }
         string attrs = "";
         string raw = "";
         if (owner != null && this.RawEnabled()) {
@@ -553,7 +558,7 @@ public partial class PptxWriter {
         }
         if (attrs.Length > 0) { sb.Append(attrs); }
         bool anyChild = lnXml.Length > 0 || midXml.Length > 0 || afterXml.Length > 0 ||
-            !f.color.IsNone() || !f.highlight.IsNone() || f.fontName.Length > 0 || f.eastAsia.Length > 0;
+            !f.color.IsNone() || !f.highlight.IsNone() || !f.uColor.IsNone() || f.fontName.Length > 0 || f.eastAsia.Length > 0;
         if (!anyChild) {
             sb.Append("/>");
             return;
@@ -578,6 +583,11 @@ public partial class PptxWriter {
             sb.Append("<a:highlight><a:srgbClr val=\"");
             PptxWriter.AppendHex6(sb, f.highlight);
             sb.Append("\"/></a:highlight>");
+        }
+        if (!f.uColor.IsNone()) {
+            sb.Append("<a:uFill><a:solidFill><a:srgbClr val=\"");
+            PptxWriter.AppendHex6(sb, f.uColor);
+            sb.Append("\"/></a:solidFill></a:uFill>");
         }
         if (f.fontName.Length > 0) {
             sb.Append("<a:latin typeface=\"");

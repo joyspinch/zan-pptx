@@ -1374,6 +1374,8 @@ public partial class PptxReader {
         if (PptxXml.TryParseInt(el.AttrOr("indent", ""), out v)) { f.indent = v; f.hasIndent = true; }
         if (PptxXml.TryParseInt(el.AttrOr("lvl", ""), out v)) { f.lvl = v; f.hasLvl = true; }
         if (PptxXml.TryParseInt(el.AttrOr("defTabSz", ""), out v) && v > 0) { f.defTabSz = v; }
+        string fa = el.AttrOr("fontAlgn", "");
+        if (fa != null && fa.Length > 0) { f.fontAlgn = fa; }
         if (owner != null) { owner.pPrAttrs = PptxReader.AttrExtras(el, PptxReader.ParaModeled); }
         List<XmlNode> kids = el.children;
         StringBuilder pRawSb = null;
@@ -1625,8 +1627,37 @@ public partial class PptxReader {
                     Argb resH = PptxReader.ResolveSchemeColorWithTheme(this.curPres, n, this.curClrMap, this.curThemeColors);
                     if (!resH.IsNone()) { f.resolvedHighlight = resH; }
                 }
+            } else if (ln == "uFill") {
+                XmlNode sf = n.Element("solidFill");
+                XmlNode srgb = sf != null ? sf.Element("srgbClr") : null;
+                if (srgb != null) {
+                    Argb got = Argb.None();
+                    if (Argb.TryParse(srgb.AttrOr("val", ""), out got)) { f.uColor = got; }
+                    bool hasColorMods = false;
+                    List<XmlNode> srgbKids = srgb.children;
+                    int skc = srgbKids != null ? srgbKids.Count : 0;
+                    for (int si = 0; si < skc; si = si + 1) {
+                        if (srgbKids[si].kind == 0) { hasColorMods = true; break; }
+                    }
+                    if (hasColorMods) {
+                        Argb mod = PptxReader.ResolveSchemeColorWithTheme(this.curPres, sf, this.curClrMap, this.curThemeColors);
+                        if (!mod.IsNone()) {
+                            f.uColor = mod;
+                            f.resolvedUColor = mod;
+                        }
+                    }
+                } else {
+                    if (owner != null) {
+                        if (midSb == null) { midSb = new StringBuilder(); }
+                        midSb.Append(PptxReader.RawXml(n));
+                    }
+                    if (sf != null) {
+                        Argb resU = PptxReader.ResolveSchemeColorWithTheme(this.curPres, sf, this.curClrMap, this.curThemeColors);
+                        if (!resU.IsNone()) { f.resolvedUColor = resU; }
+                    }
+                }
             } else if (ln == "effectLst" || ln == "effectDag" ||
-                       ln == "uLnTx" || ln == "uLn" || ln == "uFillTx" || ln == "uFill" ||
+                       ln == "uLnTx" || ln == "uLn" || ln == "uFillTx" ||
                        ln == "noFill" || ln == "gradFill" || ln == "blipFill" || ln == "pattFill" ||
                        ln == "grpFill") {
                 // 效果/高亮/下划线填充/其余填充：原文保留（填充与 latin 之间）。
@@ -1652,7 +1683,7 @@ public partial class PptxReader {
     // 建模占用的属性名（其余属性进原文留存串）。
     private static string[] BodyPrModeled = new string[] { "anchor", "wrap", "vert", "lIns", "tIns", "rIns", "bIns", "numCol", "spcCol", "rot" };
     private static string[] BodyPrAutofitNames = new string[] { "noAutofit", "normAutofit", "spAutoFit" };
-    private static string[] ParaModeled = new string[] { "algn", "marL", "marR", "indent", "lvl", "defTabSz" };
+    private static string[] ParaModeled = new string[] { "algn", "marL", "marR", "indent", "lvl", "defTabSz", "fontAlgn" };
     private static string[] RunModeled = new string[] { "lang", "sz", "b", "i", "u", "strike", "baseline", "spc", "cap" };
     private static string[] CNvPrModeled = new string[] { "id", "name" };
     private static string[] CNvSpPrModeled = new string[] { "txBox" };
