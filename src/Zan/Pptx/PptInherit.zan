@@ -166,6 +166,7 @@ public class PptInherit {
         if (mpf == null) { return; }
         if (pf.algn.Length == 0 && mpf.algn.Length > 0) { pf.algn = mpf.algn; }
         if (!pf.hasMarL && mpf.hasMarL) { pf.marL = mpf.marL; pf.hasMarL = true; }
+        if (!pf.hasMarR && (mpf.hasMarR || mpf.marR != 0)) { pf.marR = mpf.marR; pf.hasMarR = true; }
         if (!pf.hasIndent && mpf.hasIndent) { pf.indent = mpf.indent; pf.hasIndent = true; }
         if (pf.lnSpcPct == 0 && pf.lnSpcPts == 0) {
             if (mpf.lnSpcPct > 0) { pf.lnSpcPct = mpf.lnSpcPct; }
@@ -218,6 +219,10 @@ public class PptInherit {
         if (rf.color.IsNone() && rf.resolvedColor.IsNone()) {
             if (!mrf.color.IsNone()) { rf.color = mrf.color; }
             else if (!mrf.resolvedColor.IsNone()) { rf.resolvedColor = mrf.resolvedColor; }
+        }
+        if (rf.highlight.IsNone() && rf.resolvedHighlight.IsNone()) {
+            if (!mrf.highlight.IsNone()) { rf.highlight = mrf.highlight; }
+            else if (!mrf.resolvedHighlight.IsNone()) { rf.resolvedHighlight = mrf.resolvedHighlight; }
         }
         if (rf.fontName.Length == 0 && mrf.fontName.Length > 0) { rf.fontName = mrf.fontName; }
         if (rf.eastAsia.Length == 0 && mrf.eastAsia.Length > 0) { rf.eastAsia = mrf.eastAsia; }

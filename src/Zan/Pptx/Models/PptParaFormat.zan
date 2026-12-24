@@ -15,12 +15,15 @@ public class PptParaFormat {
     public string algn;
     // 左边距（a:pPr marL，EMU；0=未设置）。
     public int marL;
+    // 右边距（a:pPr marR，EMU；0=未设置）。
+    public int marR;
     // 首行缩进（a:pPr indent，EMU；0=未设置；负值=悬挂缩进）。
     public int indent;
     // 大纲层级（a:pPr lvl，0..8；0=未设置/默认）。
     public int lvl;
     // 显式零值可以覆盖继承的边距、缩进或层级。
     public bool hasMarL;
+    public bool hasMarR;
     public bool hasIndent;
     public bool hasLvl;
     // 行距百分比（a:lnSpc/a:spcPct val，千分之一百分点；0=未设置。100000=单倍、200000=双倍）。
@@ -59,6 +62,8 @@ public class PptParaFormat {
     public PptParaFormat() {
         this.algn = "";
         this.marL = 0;
+        this.marR = 0;
+        this.hasMarR = false;
         this.indent = 0;
         this.lvl = 0;
         this.lnSpcPct = 0;
@@ -82,6 +87,7 @@ public class PptParaFormat {
     public bool HasAny() {
         if (this.algn.Length > 0) { return true; }
         if (this.hasMarL || this.marL != 0) { return true; }
+        if (this.hasMarR || this.marR != 0) { return true; }
         if (this.hasIndent || this.indent != 0) { return true; }
         if (this.hasLvl || this.lvl != 0) { return true; }
         if (this.lnSpcPct != 0) { return true; }
@@ -112,9 +118,11 @@ public class PptParaFormat {
         PptParaFormat f = new PptParaFormat();
         f.algn = this.algn;
         f.marL = this.marL;
+        f.marR = this.marR;
         f.indent = this.indent;
         f.lvl = this.lvl;
         f.hasMarL = this.hasMarL;
+        f.hasMarR = this.hasMarR;
         f.hasIndent = this.hasIndent;
         f.hasLvl = this.hasLvl;
         f.lnSpcPct = this.lnSpcPct;
@@ -146,6 +154,12 @@ public class PptParaFormat {
     public PptParaFormat SetMarL(int emu) {
         this.marL = emu;
         this.hasMarL = false;
+        return this;
+    }
+
+    public PptParaFormat SetMarR(int emu) {
+        this.marR = emu;
+        this.hasMarR = true;
         return this;
     }
 

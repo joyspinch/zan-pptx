@@ -391,6 +391,11 @@ public partial class PptxWriter {
             sb.Append("\"");
         }
         if (f.hasMarL || f.marL != 0) { sb.Append(" marL=\"").Append(f.marL).Append("\""); }
+        if (f.hasMarR || f.marR != 0) {
+            sb.Append(" marR=\"");
+            sb.Append(f.marR);
+            sb.Append("\"");
+        }
         if (f.hasIndent || f.indent != 0) { sb.Append(" indent=\"").Append(f.indent).Append("\""); }
         if (f.hasLvl || f.lvl != 0) { sb.Append(" lvl=\"").Append(f.lvl).Append("\""); }
         string attrs = "";
@@ -519,9 +524,12 @@ public partial class PptxWriter {
         if (!f.color.IsNone() && midXml.Length > 0) {
             midXml = PptxWriter.StripFillTags(midXml);
         }
+        if (!f.highlight.IsNone() && midXml.Length > 0) {
+            midXml = PptxWriter.StripHighlightTags(midXml);
+        }
         if (attrs.Length > 0) { sb.Append(attrs); }
         bool anyChild = lnXml.Length > 0 || midXml.Length > 0 || afterXml.Length > 0 ||
-            !f.color.IsNone() || f.fontName.Length > 0 || f.eastAsia.Length > 0;
+            !f.color.IsNone() || !f.highlight.IsNone() || f.fontName.Length > 0 || f.eastAsia.Length > 0;
         if (!anyChild) {
             sb.Append("/>");
             return;
@@ -542,6 +550,11 @@ public partial class PptxWriter {
             }
         }
         if (midXml.Length > 0) { sb.Append(midXml); }
+        if (!f.highlight.IsNone()) {
+            sb.Append("<a:highlight><a:srgbClr val=\"");
+            PptxWriter.AppendHex6(sb, f.highlight);
+            sb.Append("\"/></a:highlight>");
+        }
         if (f.fontName.Length > 0) {
             sb.Append("<a:latin typeface=\"");
             PptxWriter.AppendEscAttr(sb, f.fontName);
@@ -653,6 +666,26 @@ public partial class PptxWriter {
                     || ln == "blipFill" || ln == "pattFill" || ln == "grpFill") {
                     continue;
                 }
+                XmlDocument.WriteNode(sb, kids[i], 0, false);
+            }
+            return sb.ToString();
+        } catch (Exception ex) {
+            return xml;
+        }
+    }
+
+    private static string StripHighlightTags(string xml) {
+        if (xml == null || xml.Length == 0) { return ""; }
+        if (xml.IndexOf("highlight") < 0) { return xml; }
+        string wrapped = "<root" + PptxWriter.FragmentNsAttrs() + ">" + xml + "</root>";
+        try {
+            XmlDocument doc = XmlDocument.Parse(wrapped);
+            XmlNode root = doc.RootElement();
+            if (root == null) { return xml; }
+            List<XmlNode> kids = root.ElementChildren();
+            StringBuilder sb = new StringBuilder();
+            for (int i = 0; i < kids.Count; i = i + 1) {
+                if (kids[i].LocalName() == "highlight") { continue; }
                 XmlDocument.WriteNode(sb, kids[i], 0, false);
             }
             return sb.ToString();

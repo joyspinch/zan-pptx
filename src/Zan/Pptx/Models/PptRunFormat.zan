@@ -21,6 +21,10 @@ public class PptRunFormat {
     public Argb color;
     // 解析后的主题色/带修饰颜色（a:schemeClr + lumMod/lumOff/tint/shade/alpha；None=未设置）。
     public Argb resolvedColor;
+    // 文本高亮背景色（a:highlight/a:srgbClr；None=未设置）。
+    public Argb highlight;
+    // 解析后的主题高亮色（a:highlight/a:schemeClr；None=未设置）。
+    public Argb resolvedHighlight;
     // 西文字体（a:latin typeface；""=未设置）。
     public string fontName;
     // 中文字体（a:ea typeface；""=未设置）。
@@ -43,6 +47,8 @@ public class PptRunFormat {
         this.sz = 0;
         this.color = Argb.None();
         this.resolvedColor = Argb.None();
+        this.highlight = Argb.None();
+        this.resolvedHighlight = Argb.None();
         this.fontName = "";
         this.eastAsia = "";
         this.underline = "";
@@ -58,6 +64,12 @@ public class PptRunFormat {
         return this.resolvedColor;
     }
 
+    // 有效高亮背景色：显式 srgbClr 优先，否则回落到已解析主题高亮色 resolvedHighlight。
+    public Argb EffectiveHighlight() {
+        if (!this.highlight.IsNone()) { return this.highlight; }
+        return this.resolvedHighlight;
+    }
+
     // 是否有任何已设字段（全空 = 不写 a:rPr）。
     public bool HasAny() {
         if (this.lang.Length > 0) { return true; }
@@ -65,6 +77,7 @@ public class PptRunFormat {
         if (this.italic != PptTriState.Inherit) { return true; }
         if (this.sz != 0) { return true; }
         if (!this.color.IsNone()) { return true; }
+        if (!this.highlight.IsNone()) { return true; }
         if (this.fontName.Length > 0) { return true; }
         if (this.eastAsia.Length > 0) { return true; }
         if (this.underline.Length > 0) { return true; }
@@ -84,6 +97,8 @@ public class PptRunFormat {
         r.sz = this.sz;
         r.color = this.color;
         r.resolvedColor = this.resolvedColor;
+        r.highlight = this.highlight;
+        r.resolvedHighlight = this.resolvedHighlight;
         r.fontName = this.fontName;
         r.eastAsia = this.eastAsia;
         r.underline = this.underline;
@@ -117,6 +132,11 @@ public class PptRunFormat {
 
     public PptRunFormat SetColor(Argb c) {
         this.color = c;
+        return this;
+    }
+
+    public PptRunFormat SetHighlight(Argb c) {
+        this.highlight = c;
         return this;
     }
 
