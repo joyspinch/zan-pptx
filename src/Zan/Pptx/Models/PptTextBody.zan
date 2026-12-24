@@ -14,6 +14,14 @@ public class PptTextBody {
     public bool compatLnSpc;
     // 来源于艺术字（a:bodyPr fromWordArt 属性；false=未设置）。
     public bool fromWordArt;
+    // 水平溢出行为（a:bodyPr horzOverflow 属性："overflow"/"clip"；""=未设置）。
+    public string horzOverflow;
+    // 垂直溢出行为（a:bodyPr vertOverflow 属性："overflow"/"ellipsis"/"clip"；""=未设置）。
+    public string vertOverflow;
+    // 多栏从右到左排列（a:bodyPr rtlCol 属性；false=未设置）。
+    public bool rtlCol;
+    // 强制抗锯齿渲染（a:bodyPr forceAA 属性；false=未设置）。
+    public bool forceAA;
     // 文本内边距（a:bodyPr lIns/tIns/rIns/bIns，EMU；-1=未设置，OOXML 默认左右 91440、上下 45720）。
     public int lIns;
     public int tIns;
@@ -55,6 +63,10 @@ public class PptTextBody {
         this.upright = false;
         this.compatLnSpc = false;
         this.fromWordArt = false;
+        this.horzOverflow = "";
+        this.vertOverflow = "";
+        this.rtlCol = false;
+        this.forceAA = false;
         this.lIns = -1;
         this.tIns = -1;
         this.rIns = -1;

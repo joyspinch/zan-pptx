@@ -253,6 +253,9 @@ public class PptInherit {
         if (rf.kumimoji == PptTriState.Inherit && mrf.kumimoji != PptTriState.Inherit) { rf.kumimoji = mrf.kumimoji; }
         if (rf.normalizeH == PptTriState.Inherit && mrf.normalizeH != PptTriState.Inherit) { rf.normalizeH = mrf.normalizeH; }
         if (rf.bookmark.Length == 0 && mrf.bookmark.Length > 0) { rf.bookmark = mrf.bookmark; }
+        if (rf.dirty == PptTriState.Inherit && mrf.dirty != PptTriState.Inherit) { rf.dirty = mrf.dirty; }
+        if (rf.err == PptTriState.Inherit && mrf.err != PptTriState.Inherit) { rf.err = mrf.err; }
+        if (rf.smtClean == PptTriState.Inherit && mrf.smtClean != PptTriState.Inherit) { rf.smtClean = mrf.smtClean; }
         if (rf.kern == 0 && mrf.kern > 0) { rf.kern = mrf.kern; }
         if (rf.underline.Length == 0 && mrf.underline.Length > 0) { rf.underline = mrf.underline; }
         if (rf.strike.Length == 0 && mrf.strike.Length > 0) { rf.strike = mrf.strike; }
@@ -301,6 +304,10 @@ public class PptInherit {
         res.upright = raw.upright;
         res.compatLnSpc = raw.compatLnSpc;
         res.fromWordArt = raw.fromWordArt;
+        res.horzOverflow = raw.horzOverflow;
+        res.vertOverflow = raw.vertOverflow;
+        res.rtlCol = raw.rtlCol;
+        res.forceAA = raw.forceAA;
         res.lIns = raw.lIns;
         res.tIns = raw.tIns;
         res.rIns = raw.rIns;

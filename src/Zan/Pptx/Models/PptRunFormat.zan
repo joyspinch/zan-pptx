@@ -55,6 +55,12 @@ public class PptRunFormat {
     public PptTriState normalizeH;
     // 书签目标（a:rPr/@bmk；""=未设置）。
     public string bookmark;
+    // 拼写检查脏标记（a:rPr/@dirty，三态）。
+    public PptTriState dirty;
+    // 拼写错误标记（a:rPr/@err，三态）。
+    public PptTriState err;
+    // 智能标签清理标记（a:rPr/@smtClean，三态）。
+    public PptTriState smtClean;
     // 下划线显式填充色（a:uFill/a:solidFill/a:srgbClr；None=未设置）。
     public Argb uColor;
     // 下划线解析后主题填充色（a:uFill/a:solidFill/a:schemeClr；None=未设置）。
@@ -90,6 +96,9 @@ public class PptRunFormat {
         this.kumimoji = PptTriState.Inherit;
         this.normalizeH = PptTriState.Inherit;
         this.bookmark = "";
+        this.dirty = PptTriState.Inherit;
+        this.err = PptTriState.Inherit;
+        this.smtClean = PptTriState.Inherit;
         this.uColor = Argb.None();
         this.resolvedUColor = Argb.None();
         this.outlineW = 0;
@@ -146,6 +155,9 @@ public class PptRunFormat {
         if (this.kumimoji != PptTriState.Inherit) { return true; }
         if (this.normalizeH != PptTriState.Inherit) { return true; }
         if (this.bookmark.Length > 0) { return true; }
+        if (this.dirty != PptTriState.Inherit) { return true; }
+        if (this.err != PptTriState.Inherit) { return true; }
+        if (this.smtClean != PptTriState.Inherit) { return true; }
         return false;
     }
 
@@ -175,6 +187,9 @@ public class PptRunFormat {
         r.kumimoji = this.kumimoji;
         r.normalizeH = this.normalizeH;
         r.bookmark = this.bookmark;
+        r.dirty = this.dirty;
+        r.err = this.err;
+        r.smtClean = this.smtClean;
         r.uColor = this.uColor;
         r.resolvedUColor = this.resolvedUColor;
         r.outlineW = this.outlineW;
@@ -297,6 +312,21 @@ public class PptRunFormat {
 
     public PptRunFormat SetBookmark(string bmk) {
         this.bookmark = bmk == null ? "" : bmk;
+        return this;
+    }
+
+    public PptRunFormat SetDirty(bool on) {
+        this.dirty = on ? PptTriState.On : PptTriState.Off;
+        return this;
+    }
+
+    public PptRunFormat SetErr(bool on) {
+        this.err = on ? PptTriState.On : PptTriState.Off;
+        return this;
+    }
+
+    public PptRunFormat SetSmtClean(bool on) {
+        this.smtClean = on ? PptTriState.On : PptTriState.Off;
         return this;
     }
 }

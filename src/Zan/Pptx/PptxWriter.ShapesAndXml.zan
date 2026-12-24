@@ -266,6 +266,22 @@ public partial class PptxWriter {
         if (tb.fromWordArt) {
             sb.Append(" fromWordArt=\"1\"");
         }
+        if (tb.horzOverflow != null && tb.horzOverflow.Length > 0) {
+            sb.Append(" horzOverflow=\"");
+            PptxWriter.AppendEscAttr(sb, tb.horzOverflow);
+            sb.Append("\"");
+        }
+        if (tb.vertOverflow != null && tb.vertOverflow.Length > 0) {
+            sb.Append(" vertOverflow=\"");
+            PptxWriter.AppendEscAttr(sb, tb.vertOverflow);
+            sb.Append("\"");
+        }
+        if (tb.rtlCol) {
+            sb.Append(" rtlCol=\"1\"");
+        }
+        if (tb.forceAA) {
+            sb.Append(" forceAA=\"1\"");
+        }
         if (tb.numCol > 0) {
             sb.Append(" numCol=\"");
             sb.Append(tb.numCol);
@@ -590,6 +606,15 @@ public partial class PptxWriter {
             sb.Append(" bmk=\"");
             PptxWriter.AppendEscAttr(sb, f.bookmark);
             sb.Append("\"");
+        }
+        if (f.dirty != PptTriState.Inherit) {
+            sb.Append(f.dirty == PptTriState.On ? " dirty=\"1\"" : " dirty=\"0\"");
+        }
+        if (f.err != PptTriState.Inherit) {
+            sb.Append(f.err == PptTriState.On ? " err=\"1\"" : " err=\"0\"");
+        }
+        if (f.smtClean != PptTriState.Inherit) {
+            sb.Append(f.smtClean == PptTriState.On ? " smtClean=\"1\"" : " smtClean=\"0\"");
         }
         string attrs = "";
         string lnXml = "";
