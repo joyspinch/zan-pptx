@@ -29,6 +29,8 @@ public class PptRunFormat {
     public string fontName;
     // 中文字体（a:ea typeface；""=未设置）。
     public string eastAsia;
+    // 复杂文字字体（a:cs typeface；""=未设置）。
+    public string csFont;
     // 下划线（u 属性原文："none"=显式无/"sng"单线/"dbl"双线…；""=未设置）。
     public string underline;
     // 删除线（strike 属性原文："noStrike"/"sngStrike"/"dblStrike"；""=未设置）。
@@ -37,6 +39,8 @@ public class PptRunFormat {
     public int baseline;
     // 字符间距（spc 属性，百分之一磅，如 100=+1pt；0=未设置）。
     public int spc;
+    // 字偶距最小字号阈值（a:rPr/@kern，百分之一磅；0=未设置）。
+    public int kern;
     // 大小写变换（cap 属性原文："none"/"small"/"all"；""=未设置）。
     public string cap;
     // 下划线显式填充色（a:uFill/a:solidFill/a:srgbClr；None=未设置）。
@@ -61,10 +65,12 @@ public class PptRunFormat {
         this.resolvedHighlight = Argb.None();
         this.fontName = "";
         this.eastAsia = "";
+        this.csFont = "";
         this.underline = "";
         this.strike = "";
         this.baseline = 0;
         this.spc = 0;
+        this.kern = 0;
         this.cap = "";
         this.uColor = Argb.None();
         this.resolvedUColor = Argb.None();
@@ -109,10 +115,12 @@ public class PptRunFormat {
         if (this.outlineW > 0 || !this.outlineColor.IsNone()) { return true; }
         if (this.fontName.Length > 0) { return true; }
         if (this.eastAsia.Length > 0) { return true; }
+        if (this.csFont.Length > 0) { return true; }
         if (this.underline.Length > 0) { return true; }
         if (this.strike.Length > 0) { return true; }
         if (this.baseline != 0) { return true; }
         if (this.spc != 0) { return true; }
+        if (this.kern > 0) { return true; }
         if (this.cap.Length > 0) { return true; }
         return false;
     }
@@ -130,10 +138,12 @@ public class PptRunFormat {
         r.resolvedHighlight = this.resolvedHighlight;
         r.fontName = this.fontName;
         r.eastAsia = this.eastAsia;
+        r.csFont = this.csFont;
         r.underline = this.underline;
         r.strike = this.strike;
         r.baseline = this.baseline;
         r.spc = this.spc;
+        r.kern = this.kern;
         r.cap = this.cap;
         r.uColor = this.uColor;
         r.resolvedUColor = this.resolvedUColor;
@@ -184,6 +194,11 @@ public class PptRunFormat {
         return this;
     }
 
+    public PptRunFormat SetCsFont(string name) {
+        this.csFont = name == null ? "" : name;
+        return this;
+    }
+
     public PptRunFormat SetUnderline(string val) {
         this.underline = val;
         return this;
@@ -201,6 +216,11 @@ public class PptRunFormat {
 
     public PptRunFormat SetSpc(int hundredthsPt) {
         this.spc = hundredthsPt;
+        return this;
+    }
+
+    public PptRunFormat SetKern(int hundredthsPt) {
+        this.kern = hundredthsPt;
         return this;
     }
 

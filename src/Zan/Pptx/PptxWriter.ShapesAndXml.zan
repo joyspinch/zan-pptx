@@ -414,6 +414,12 @@ public partial class PptxWriter {
         if (f.eaLnBrk != PptTriState.Inherit) {
             sb.Append(f.eaLnBrk == PptTriState.On ? " eaLnBrk=\"1\"" : " eaLnBrk=\"0\"");
         }
+        if (f.latinLnBrk != PptTriState.Inherit) {
+            sb.Append(f.latinLnBrk == PptTriState.On ? " latinLnBrk=\"1\"" : " latinLnBrk=\"0\"");
+        }
+        if (f.hangingPunct != PptTriState.Inherit) {
+            sb.Append(f.hangingPunct == PptTriState.On ? " hangingPunct=\"1\"" : " hangingPunct=\"0\"");
+        }
         string attrs = "";
         string raw = "";
         if (owner != null && this.RawEnabled()) {
@@ -541,6 +547,11 @@ public partial class PptxWriter {
         }
         if (f.baseline != 0) { sb.Append(" baseline=\"").Append(f.baseline).Append("\""); }
         if (f.spc != 0) { sb.Append(" spc=\"").Append(f.spc).Append("\""); }
+        if (f.kern > 0) {
+            sb.Append(" kern=\"");
+            sb.Append(f.kern);
+            sb.Append("\"");
+        }
         if (f.cap.Length > 0) {
             sb.Append(" cap=\"");
             PptxWriter.AppendEscAttr(sb, f.cap);
@@ -565,7 +576,7 @@ public partial class PptxWriter {
         if (attrs.Length > 0) { sb.Append(attrs); }
         bool hasOutline = f.outlineW > 0 || !f.outlineColor.IsNone();
         bool anyChild = lnXml.Length > 0 || hasOutline || midXml.Length > 0 || afterXml.Length > 0 ||
-            !f.color.IsNone() || !f.highlight.IsNone() || !f.uColor.IsNone() || f.fontName.Length > 0 || f.eastAsia.Length > 0;
+            !f.color.IsNone() || !f.highlight.IsNone() || !f.uColor.IsNone() || f.fontName.Length > 0 || f.eastAsia.Length > 0 || f.csFont.Length > 0;
         if (!anyChild) {
             sb.Append("/>");
             return;
@@ -620,6 +631,11 @@ public partial class PptxWriter {
         if (f.eastAsia.Length > 0) {
             sb.Append("<a:ea typeface=\"");
             PptxWriter.AppendEscAttr(sb, f.eastAsia);
+            sb.Append("\"/>");
+        }
+        if (f.csFont.Length > 0) {
+            sb.Append("<a:cs typeface=\"");
+            PptxWriter.AppendEscAttr(sb, f.csFont);
             sb.Append("\"/>");
         }
         if (afterXml.Length > 0) { sb.Append(afterXml); }

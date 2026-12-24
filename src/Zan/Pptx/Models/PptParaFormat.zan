@@ -69,6 +69,10 @@ public class PptParaFormat {
     public PptTriState rtl;
     // 东亚换行规则（a:pPr/@eaLnBrk；三态）。
     public PptTriState eaLnBrk;
+    // 西文断行规则（a:pPr/@latinLnBrk；三态）。
+    public PptTriState latinLnBrk;
+    // 标点溢出边界（a:pPr/@hangingPunct；三态）。
+    public PptTriState hangingPunct;
 
     public PptParaFormat() {
         this.algn = "";
@@ -98,6 +102,8 @@ public class PptParaFormat {
         this.fontAlgn = "";
         this.rtl = PptTriState.Inherit;
         this.eaLnBrk = PptTriState.Inherit;
+        this.latinLnBrk = PptTriState.Inherit;
+        this.hangingPunct = PptTriState.Inherit;
     }
 
     // 是否有任何已设字段（全空 = 不写 a:pPr）。
@@ -111,6 +117,8 @@ public class PptParaFormat {
         if (this.fontAlgn.Length > 0) { return true; }
         if (this.rtl != PptTriState.Inherit) { return true; }
         if (this.eaLnBrk != PptTriState.Inherit) { return true; }
+        if (this.latinLnBrk != PptTriState.Inherit) { return true; }
+        if (this.hangingPunct != PptTriState.Inherit) { return true; }
         if (this.lnSpcPct != 0) { return true; }
         if (this.lnSpcPts != 0) { return true; }
         if (this.HasSpcBef() || this.HasSpcAft()) { return true; }
@@ -175,6 +183,8 @@ public class PptParaFormat {
         f.fontAlgn = this.fontAlgn;
         f.rtl = this.rtl;
         f.eaLnBrk = this.eaLnBrk;
+        f.latinLnBrk = this.latinLnBrk;
+        f.hangingPunct = this.hangingPunct;
         if (this.tabPosEmu != null && this.tabPosEmu.Count > 0) {
             f.tabPosEmu = new List<int>();
             f.tabAlgn = new List<string>();
@@ -312,6 +322,14 @@ public class PptParaFormat {
 
     public PptParaFormat SetEaLnBrk(bool on) {
         this.eaLnBrk = on ? PptTriState.On : PptTriState.Off;
+        return this;
+    }
+    public PptParaFormat SetLatinLnBrk(bool on) {
+        this.latinLnBrk = on ? PptTriState.On : PptTriState.Off;
+        return this;
+    }
+    public PptParaFormat SetHangingPunct(bool on) {
+        this.hangingPunct = on ? PptTriState.On : PptTriState.Off;
         return this;
     }
 }
