@@ -1373,6 +1373,7 @@ public partial class PptxReader {
         if (PptxXml.TryParseInt(el.AttrOr("marR", ""), out v)) { f.marR = v; f.hasMarR = true; }
         if (PptxXml.TryParseInt(el.AttrOr("indent", ""), out v)) { f.indent = v; f.hasIndent = true; }
         if (PptxXml.TryParseInt(el.AttrOr("lvl", ""), out v)) { f.lvl = v; f.hasLvl = true; }
+        if (PptxXml.TryParseInt(el.AttrOr("defTabSz", ""), out v) && v > 0) { f.defTabSz = v; }
         if (owner != null) { owner.pPrAttrs = PptxReader.AttrExtras(el, PptxReader.ParaModeled); }
         List<XmlNode> kids = el.children;
         StringBuilder pRawSb = null;
@@ -1464,8 +1465,16 @@ public partial class PptxReader {
                 }
             } else if (ln == "buFont") {
                 f.buFont = n.AttrOr("typeface", "");
+            } else if (ln == "tabLst") {
+                List<XmlNode> tabs = n.Elements("tab");
+                for (int ti = 0; ti < tabs.Count; ti = ti + 1) {
+                    int tPos = 0;
+                    if (PptxXml.TryParseInt(tabs[ti].AttrOr("pos", ""), out tPos) && tPos > 0) {
+                        f.AddTabStop(tPos, tabs[ti].AttrOr("algn", "l"));
+                    }
+                }
             } else if (ln == "buSzNone" || ln == "buFontTx" || ln == "buClrTx" ||
-                       ln == "tabLst" || ln == "defRPr" || ln == "extLst") {
+                       ln == "defRPr" || ln == "extLst") {
                 // 其余 bullet 修饰/tab/默认 run 格式：原文保留。
                 if (owner != null) {
                     if (pRawSb == null) { pRawSb = new StringBuilder(); }
@@ -1643,7 +1652,7 @@ public partial class PptxReader {
     // 建模占用的属性名（其余属性进原文留存串）。
     private static string[] BodyPrModeled = new string[] { "anchor", "wrap", "vert", "lIns", "tIns", "rIns", "bIns", "numCol", "spcCol", "rot" };
     private static string[] BodyPrAutofitNames = new string[] { "noAutofit", "normAutofit", "spAutoFit" };
-    private static string[] ParaModeled = new string[] { "algn", "marL", "marR", "indent", "lvl" };
+    private static string[] ParaModeled = new string[] { "algn", "marL", "marR", "indent", "lvl", "defTabSz" };
     private static string[] RunModeled = new string[] { "lang", "sz", "b", "i", "u", "strike", "baseline", "spc", "cap" };
     private static string[] CNvPrModeled = new string[] { "id", "name" };
     private static string[] CNvSpPrModeled = new string[] { "txBox" };

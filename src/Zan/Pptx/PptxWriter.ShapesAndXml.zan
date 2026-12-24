@@ -398,6 +398,11 @@ public partial class PptxWriter {
         }
         if (f.hasIndent || f.indent != 0) { sb.Append(" indent=\"").Append(f.indent).Append("\""); }
         if (f.hasLvl || f.lvl != 0) { sb.Append(" lvl=\"").Append(f.lvl).Append("\""); }
+        if (f.defTabSz > 0) {
+            sb.Append(" defTabSz=\"");
+            sb.Append(f.defTabSz);
+            sb.Append("\"");
+        }
         string attrs = "";
         string raw = "";
         if (owner != null && this.RawEnabled()) {
@@ -406,8 +411,9 @@ public partial class PptxWriter {
         }
         if (attrs.Length > 0) { sb.Append(attrs); }
         bool hasBulletProps = !f.buClr.IsNone() || f.buSzPct > 0 || f.buSzPts > 0 || (f.buFont != null && f.buFont.Length > 0);
+        bool hasTabs = f.tabPosEmu != null && f.tabPosEmu.Count > 0;
         if (f.lnSpcPct == 0 && f.lnSpcPts == 0 && !f.HasSpcBef() && !f.HasSpcAft()
-            && f.bulletKind == 0 && !hasBulletProps && raw.Length == 0) {
+            && f.bulletKind == 0 && !hasBulletProps && !hasTabs && raw.Length == 0) {
             sb.Append("/>");
             return;
         }
@@ -476,6 +482,24 @@ public partial class PptxWriter {
                 sb.Append(" startAt=\"").Append(f.bulletStartAt).Append("\"");
             }
             sb.Append("/>");
+        }
+        if (hasTabs) {
+            sb.Append("<a:tabLst>");
+            for (int ti = 0; ti < f.tabPosEmu.Count; ti = ti + 1) {
+                int tPos = f.tabPosEmu[ti];
+                if (tPos <= 0) { continue; }
+                sb.Append("<a:tab pos=\"");
+                sb.Append(tPos);
+                sb.Append("\"");
+                string tAlgn = f.TabAlgnAt(ti);
+                if (tAlgn != null && tAlgn.Length > 0) {
+                    sb.Append(" algn=\"");
+                    PptxWriter.AppendEscAttr(sb, tAlgn);
+                    sb.Append("\"");
+                }
+                sb.Append("/>");
+            }
+            sb.Append("</a:tabLst>");
         }
         if (afterBu.Length > 0) { sb.Append(afterBu); }
         sb.Append("</a:pPr>");

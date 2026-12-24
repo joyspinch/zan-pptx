@@ -58,6 +58,11 @@ public class PptParaFormat {
     public int buSzPts;
     // 项目符号字体（a:buFont/@typeface；""=未设置）。
     public string buFont;
+    // 默认制表位间距（a:pPr/@defTabSz，EMU；0=未设置）。
+    public int defTabSz;
+    // 自定义制表位列表（a:pPr/a:tabLst/a:tab：位置 EMU + 对齐 "l"|"ctr"|"r"|"dec"）。
+    public List<int> tabPosEmu;
+    public List<string> tabAlgn;
 
     public PptParaFormat() {
         this.algn = "";
@@ -81,6 +86,9 @@ public class PptParaFormat {
         this.buSzPct = 0;
         this.buSzPts = 0;
         this.buFont = "";
+        this.defTabSz = 0;
+        this.tabPosEmu = null;
+        this.tabAlgn = null;
     }
 
     // 是否有任何已设字段（全空 = 不写 a:pPr）。
@@ -90,6 +98,7 @@ public class PptParaFormat {
         if (this.hasMarR || this.marR != 0) { return true; }
         if (this.hasIndent || this.indent != 0) { return true; }
         if (this.hasLvl || this.lvl != 0) { return true; }
+        if (this.defTabSz > 0) { return true; }
         if (this.lnSpcPct != 0) { return true; }
         if (this.lnSpcPts != 0) { return true; }
         if (this.HasSpcBef() || this.HasSpcAft()) { return true; }
@@ -97,6 +106,7 @@ public class PptParaFormat {
         if (!this.buClr.IsNone()) { return true; }
         if (this.buSzPct > 0 || this.buSzPts > 0) { return true; }
         if (this.buFont.Length > 0) { return true; }
+        if (this.tabPosEmu != null && this.tabPosEmu.Count > 0) { return true; }
         return false;
     }
 
@@ -111,6 +121,13 @@ public class PptParaFormat {
     public Argb EffectiveBuColor() {
         if (!this.buClr.IsNone()) { return this.buClr; }
         return this.resolvedBuClr;
+    }
+
+    public string TabAlgnAt(int idx) {
+        if (this.tabAlgn != null && idx >= 0 && idx < this.tabAlgn.Count) {
+            return this.tabAlgn[idx];
+        }
+        return "l";
     }
 
     // 深拷贝。
@@ -142,6 +159,15 @@ public class PptParaFormat {
         f.buSzPct = this.buSzPct;
         f.buSzPts = this.buSzPts;
         f.buFont = this.buFont;
+        f.defTabSz = this.defTabSz;
+        if (this.tabPosEmu != null && this.tabPosEmu.Count > 0) {
+            f.tabPosEmu = new List<int>();
+            f.tabAlgn = new List<string>();
+            for (int i = 0; i < this.tabPosEmu.Count; i = i + 1) {
+                f.tabPosEmu.Add(this.tabPosEmu[i]);
+                f.tabAlgn.Add(this.TabAlgnAt(i));
+            }
+        }
         return f;
     }
 
@@ -242,6 +268,20 @@ public class PptParaFormat {
 
     public PptParaFormat SetBuFont(string typeface) {
         this.buFont = typeface == null ? "" : typeface;
+        return this;
+    }
+
+    public PptParaFormat SetDefTabSz(int emu) {
+        this.defTabSz = emu;
+        return this;
+    }
+
+    public PptParaFormat AddTabStop(int posEmu, string algn) {
+        if (posEmu <= 0) { return this; }
+        if (this.tabPosEmu == null) { this.tabPosEmu = new List<int>(); }
+        if (this.tabAlgn == null) { this.tabAlgn = new List<string>(); }
+        this.tabPosEmu.Add(posEmu);
+        this.tabAlgn.Add((algn != null && algn.Length > 0) ? algn : "l");
         return this;
     }
 }

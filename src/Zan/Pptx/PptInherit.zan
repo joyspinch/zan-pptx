@@ -168,6 +168,12 @@ public class PptInherit {
         if (!pf.hasMarL && mpf.hasMarL) { pf.marL = mpf.marL; pf.hasMarL = true; }
         if (!pf.hasMarR && (mpf.hasMarR || mpf.marR != 0)) { pf.marR = mpf.marR; pf.hasMarR = true; }
         if (!pf.hasIndent && mpf.hasIndent) { pf.indent = mpf.indent; pf.hasIndent = true; }
+        if (pf.defTabSz == 0 && mpf.defTabSz > 0) { pf.defTabSz = mpf.defTabSz; }
+        if ((pf.tabPosEmu == null || pf.tabPosEmu.Count == 0) && mpf.tabPosEmu != null && mpf.tabPosEmu.Count > 0) {
+            for (int ti = 0; ti < mpf.tabPosEmu.Count; ti = ti + 1) {
+                pf.AddTabStop(mpf.tabPosEmu[ti], mpf.TabAlgnAt(ti));
+            }
+        }
         if (pf.lnSpcPct == 0 && pf.lnSpcPts == 0) {
             if (mpf.lnSpcPct > 0) { pf.lnSpcPct = mpf.lnSpcPct; }
             else if (mpf.lnSpcPts > 0) { pf.lnSpcPts = mpf.lnSpcPts; }
