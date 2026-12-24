@@ -1376,6 +1376,10 @@ public partial class PptxReader {
         if (PptxXml.TryParseInt(el.AttrOr("defTabSz", ""), out v) && v > 0) { f.defTabSz = v; }
         string fa = el.AttrOr("fontAlgn", "");
         if (fa != null && fa.Length > 0) { f.fontAlgn = fa; }
+        string rtlS = el.AttrOr("rtl", "");
+        if (rtlS != null && rtlS.Length > 0) { f.rtl = PptxXml.TriOf(rtlS); }
+        string eaS = el.AttrOr("eaLnBrk", "");
+        if (eaS != null && eaS.Length > 0) { f.eaLnBrk = PptxXml.TriOf(eaS); }
         if (owner != null) { owner.pPrAttrs = PptxReader.AttrExtras(el, PptxReader.ParaModeled); }
         List<XmlNode> kids = el.children;
         StringBuilder pRawSb = null;
@@ -1596,10 +1600,37 @@ public partial class PptxReader {
             } else if (ln == "ea") {
                 f.eastAsia = n.AttrOr("typeface", "");
             } else if (ln == "ln") {
-                // 轮廓：原文保留（schema 位在最前）。
-                if (owner != null) {
-                    if (lnSb == null) { lnSb = new StringBuilder(); }
-                    lnSb.Append(PptxReader.RawXml(n));
+                // 文本轮廓（a:rPr/a:ln）：简单 w + srgbClr 建模，复杂属性/修饰原文透传。
+                int lw = 0;
+                if (PptxXml.TryParseInt(n.AttrOr("w", ""), out lw) && lw > 0) { f.outlineW = lw; }
+                bool extraAttrs = PptxReader.AttrExtras(n, new string[] { "w" }).Length > 0;
+                List<XmlNode> lnKids = n.ElementChildren();
+                XmlNode sf = n.Element("solidFill");
+                bool modeledSimple = false;
+                if (!extraAttrs) {
+                    if (lnKids.Count == 0 && f.outlineW > 0) {
+                        modeledSimple = true;
+                    } else if (lnKids.Count == 1 && sf != null) {
+                        List<XmlNode> sfKids = sf.ElementChildren();
+                        XmlNode srgb = sf.Element("srgbClr");
+                        if (sfKids.Count == 1 && srgb != null && srgb.ElementChildren().Count == 0) {
+                            Argb got = Argb.None();
+                            if (Argb.TryParse(srgb.AttrOr("val", ""), out got)) {
+                                f.outlineColor = got;
+                                modeledSimple = true;
+                            }
+                        }
+                    }
+                }
+                if (!modeledSimple) {
+                    if (owner != null) {
+                        if (lnSb == null) { lnSb = new StringBuilder(); }
+                        lnSb.Append(PptxReader.RawXml(n));
+                    }
+                    if (sf != null) {
+                        Argb resO = PptxReader.ResolveSchemeColorWithTheme(this.curPres, sf, this.curClrMap, this.curThemeColors);
+                        if (!resO.IsNone()) { f.resolvedOutlineColor = resO; }
+                    }
                 }
             } else if (ln == "highlight") {
                 XmlNode srgb = n.Element("srgbClr");
@@ -1683,7 +1714,7 @@ public partial class PptxReader {
     // 建模占用的属性名（其余属性进原文留存串）。
     private static string[] BodyPrModeled = new string[] { "anchor", "wrap", "vert", "lIns", "tIns", "rIns", "bIns", "numCol", "spcCol", "rot" };
     private static string[] BodyPrAutofitNames = new string[] { "noAutofit", "normAutofit", "spAutoFit" };
-    private static string[] ParaModeled = new string[] { "algn", "marL", "marR", "indent", "lvl", "defTabSz", "fontAlgn" };
+    private static string[] ParaModeled = new string[] { "algn", "marL", "marR", "indent", "lvl", "defTabSz", "fontAlgn", "rtl", "eaLnBrk" };
     private static string[] RunModeled = new string[] { "lang", "sz", "b", "i", "u", "strike", "baseline", "spc", "cap" };
     private static string[] CNvPrModeled = new string[] { "id", "name" };
     private static string[] CNvSpPrModeled = new string[] { "txBox" };

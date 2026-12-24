@@ -43,6 +43,12 @@ public class PptRunFormat {
     public Argb uColor;
     // 下划线解析后主题填充色（a:uFill/a:solidFill/a:schemeClr；None=未设置）。
     public Argb resolvedUColor;
+    // 文本轮廓线宽（a:rPr/a:ln/@w，EMU；0=未设置）。
+    public int outlineW;
+    // 文本轮廓显式颜色（a:rPr/a:ln/a:solidFill/a:srgbClr；None=未设置）。
+    public Argb outlineColor;
+    // 文本轮廓解析后主题色（a:rPr/a:ln/a:solidFill/a:schemeClr；None=未设置）。
+    public Argb resolvedOutlineColor;
 
     public PptRunFormat() {
         this.lang = "";
@@ -62,6 +68,9 @@ public class PptRunFormat {
         this.cap = "";
         this.uColor = Argb.None();
         this.resolvedUColor = Argb.None();
+        this.outlineW = 0;
+        this.outlineColor = Argb.None();
+        this.resolvedOutlineColor = Argb.None();
     }
 
     // 有效文本颜色：显式 srgbClr 优先，否则回落到已解析主题色 resolvedColor。
@@ -82,6 +91,12 @@ public class PptRunFormat {
         return this.resolvedUColor;
     }
 
+    // 有效文本轮廓颜色：显式 srgbClr 优先，否则回落到已解析主题色 resolvedOutlineColor。
+    public Argb EffectiveOutlineColor() {
+        if (!this.outlineColor.IsNone()) { return this.outlineColor; }
+        return this.resolvedOutlineColor;
+    }
+
     // 是否有任何已设字段（全空 = 不写 a:rPr）。
     public bool HasAny() {
         if (this.lang.Length > 0) { return true; }
@@ -91,6 +106,7 @@ public class PptRunFormat {
         if (!this.color.IsNone()) { return true; }
         if (!this.highlight.IsNone()) { return true; }
         if (!this.uColor.IsNone()) { return true; }
+        if (this.outlineW > 0 || !this.outlineColor.IsNone()) { return true; }
         if (this.fontName.Length > 0) { return true; }
         if (this.eastAsia.Length > 0) { return true; }
         if (this.underline.Length > 0) { return true; }
@@ -121,6 +137,9 @@ public class PptRunFormat {
         r.cap = this.cap;
         r.uColor = this.uColor;
         r.resolvedUColor = this.resolvedUColor;
+        r.outlineW = this.outlineW;
+        r.outlineColor = this.outlineColor;
+        r.resolvedOutlineColor = this.resolvedOutlineColor;
         return r;
     }
 
@@ -192,6 +211,12 @@ public class PptRunFormat {
 
     public PptRunFormat SetUnderlineColor(Argb c) {
         this.uColor = c;
+        return this;
+    }
+
+    public PptRunFormat SetOutline(int widthEmu, Argb c) {
+        this.outlineW = widthEmu;
+        this.outlineColor = c;
         return this;
     }
 }

@@ -170,6 +170,8 @@ public class PptInherit {
         if (!pf.hasIndent && mpf.hasIndent) { pf.indent = mpf.indent; pf.hasIndent = true; }
         if (pf.defTabSz == 0 && mpf.defTabSz > 0) { pf.defTabSz = mpf.defTabSz; }
         if (pf.fontAlgn.Length == 0 && mpf.fontAlgn.Length > 0) { pf.fontAlgn = mpf.fontAlgn; }
+        if (pf.rtl == PptTriState.Inherit && mpf.rtl != PptTriState.Inherit) { pf.rtl = mpf.rtl; }
+        if (pf.eaLnBrk == PptTriState.Inherit && mpf.eaLnBrk != PptTriState.Inherit) { pf.eaLnBrk = mpf.eaLnBrk; }
         if ((pf.tabPosEmu == null || pf.tabPosEmu.Count == 0) && mpf.tabPosEmu != null && mpf.tabPosEmu.Count > 0) {
             for (int ti = 0; ti < mpf.tabPosEmu.Count; ti = ti + 1) {
                 pf.AddTabStop(mpf.tabPosEmu[ti], mpf.TabAlgnAt(ti));
@@ -234,6 +236,11 @@ public class PptInherit {
         if (rf.uColor.IsNone() && rf.resolvedUColor.IsNone()) {
             if (!mrf.uColor.IsNone()) { rf.uColor = mrf.uColor; }
             else if (!mrf.resolvedUColor.IsNone()) { rf.resolvedUColor = mrf.resolvedUColor; }
+        }
+        if (rf.outlineW == 0 && mrf.outlineW > 0) { rf.outlineW = mrf.outlineW; }
+        if (rf.outlineColor.IsNone() && rf.resolvedOutlineColor.IsNone()) {
+            if (!mrf.outlineColor.IsNone()) { rf.outlineColor = mrf.outlineColor; }
+            else if (!mrf.resolvedOutlineColor.IsNone()) { rf.resolvedOutlineColor = mrf.resolvedOutlineColor; }
         }
         if (rf.fontName.Length == 0 && mrf.fontName.Length > 0) { rf.fontName = mrf.fontName; }
         if (rf.eastAsia.Length == 0 && mrf.eastAsia.Length > 0) { rf.eastAsia = mrf.eastAsia; }

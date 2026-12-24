@@ -408,6 +408,12 @@ public partial class PptxWriter {
             PptxWriter.AppendEscAttr(sb, f.fontAlgn);
             sb.Append("\"");
         }
+        if (f.rtl != PptTriState.Inherit) {
+            sb.Append(f.rtl == PptTriState.On ? " rtl=\"1\"" : " rtl=\"0\"");
+        }
+        if (f.eaLnBrk != PptTriState.Inherit) {
+            sb.Append(f.eaLnBrk == PptTriState.On ? " eaLnBrk=\"1\"" : " eaLnBrk=\"0\"");
+        }
         string attrs = "";
         string raw = "";
         if (owner != null && this.RawEnabled()) {
@@ -557,14 +563,31 @@ public partial class PptxWriter {
             midXml = PptxWriter.StripHighlightTags(midXml);
         }
         if (attrs.Length > 0) { sb.Append(attrs); }
-        bool anyChild = lnXml.Length > 0 || midXml.Length > 0 || afterXml.Length > 0 ||
+        bool hasOutline = f.outlineW > 0 || !f.outlineColor.IsNone();
+        bool anyChild = lnXml.Length > 0 || hasOutline || midXml.Length > 0 || afterXml.Length > 0 ||
             !f.color.IsNone() || !f.highlight.IsNone() || !f.uColor.IsNone() || f.fontName.Length > 0 || f.eastAsia.Length > 0;
         if (!anyChild) {
             sb.Append("/>");
             return;
         }
         sb.Append(">");
-        if (lnXml.Length > 0) { sb.Append(lnXml); }
+        if (lnXml.Length > 0) {
+            sb.Append(lnXml);
+        } else if (hasOutline) {
+            sb.Append("<a:ln");
+            if (f.outlineW > 0) {
+                sb.Append(" w=\"");
+                sb.Append(f.outlineW);
+                sb.Append("\"");
+            }
+            if (!f.outlineColor.IsNone()) {
+                sb.Append("><a:solidFill><a:srgbClr val=\"");
+                PptxWriter.AppendHex6(sb, f.outlineColor);
+                sb.Append("\"/></a:solidFill></a:ln>");
+            } else {
+                sb.Append("/>");
+            }
+        }
         if (!f.color.IsNone()) {
             int alphaByte = (f.color.value >> 24) & 255;
             if (alphaByte < 255) {

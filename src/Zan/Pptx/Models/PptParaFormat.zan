@@ -65,6 +65,10 @@ public class PptParaFormat {
     public List<string> tabAlgn;
     // 字体垂直对齐（a:pPr/@fontAlgn：""|"auto"|"t"|"ctr"|"base"|"b"）。
     public string fontAlgn;
+    // 右到左书写方向（a:pPr/@rtl；三态）。
+    public PptTriState rtl;
+    // 东亚换行规则（a:pPr/@eaLnBrk；三态）。
+    public PptTriState eaLnBrk;
 
     public PptParaFormat() {
         this.algn = "";
@@ -92,6 +96,8 @@ public class PptParaFormat {
         this.tabPosEmu = null;
         this.tabAlgn = null;
         this.fontAlgn = "";
+        this.rtl = PptTriState.Inherit;
+        this.eaLnBrk = PptTriState.Inherit;
     }
 
     // 是否有任何已设字段（全空 = 不写 a:pPr）。
@@ -103,6 +109,8 @@ public class PptParaFormat {
         if (this.hasLvl || this.lvl != 0) { return true; }
         if (this.defTabSz > 0) { return true; }
         if (this.fontAlgn.Length > 0) { return true; }
+        if (this.rtl != PptTriState.Inherit) { return true; }
+        if (this.eaLnBrk != PptTriState.Inherit) { return true; }
         if (this.lnSpcPct != 0) { return true; }
         if (this.lnSpcPts != 0) { return true; }
         if (this.HasSpcBef() || this.HasSpcAft()) { return true; }
@@ -165,6 +173,8 @@ public class PptParaFormat {
         f.buFont = this.buFont;
         f.defTabSz = this.defTabSz;
         f.fontAlgn = this.fontAlgn;
+        f.rtl = this.rtl;
+        f.eaLnBrk = this.eaLnBrk;
         if (this.tabPosEmu != null && this.tabPosEmu.Count > 0) {
             f.tabPosEmu = new List<int>();
             f.tabAlgn = new List<string>();
@@ -292,6 +302,16 @@ public class PptParaFormat {
 
     public PptParaFormat SetFontAlgn(string v) {
         this.fontAlgn = v == null ? "" : v;
+        return this;
+    }
+
+    public PptParaFormat SetRtl(bool on) {
+        this.rtl = on ? PptTriState.On : PptTriState.Off;
+        return this;
+    }
+
+    public PptParaFormat SetEaLnBrk(bool on) {
+        this.eaLnBrk = on ? PptTriState.On : PptTriState.Off;
         return this;
     }
 }
