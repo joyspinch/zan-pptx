@@ -50,6 +50,9 @@ public class PptShape {
     public int fillArgb;
     public int lineArgb;
     public double lineWidthPt;
+    public string lineDash;
+    public string lineHeadEnd;
+    public string lineTailEnd;
     // 渐变填充（a:gradFill）与外阴影（a:effectLst/a:outerShdw）一等模型字段。
     public bool hasGradFill;
     public Argb gradStartColor;
@@ -101,6 +104,9 @@ public class PptShape {
         this.fillArgb = 0;
         this.lineArgb = 0;
         this.lineWidthPt = 0.0;
+        this.lineDash = "";
+        this.lineHeadEnd = "";
+        this.lineTailEnd = "";
         this.hasGradFill = false;
         this.gradStartColor = Argb.None();
         this.gradEndColor = Argb.None();

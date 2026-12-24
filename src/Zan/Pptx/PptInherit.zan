@@ -223,6 +223,7 @@ public class PptInherit {
         if (rf.eastAsia.Length == 0 && mrf.eastAsia.Length > 0) { rf.eastAsia = mrf.eastAsia; }
         if (rf.underline.Length == 0 && mrf.underline.Length > 0) { rf.underline = mrf.underline; }
         if (rf.strike.Length == 0 && mrf.strike.Length > 0) { rf.strike = mrf.strike; }
+        if (rf.cap.Length == 0 && mrf.cap.Length > 0) { rf.cap = mrf.cap; }
     }
 
     // 渲染专用有效文本体：在 EffectiveTextBody 基础上按

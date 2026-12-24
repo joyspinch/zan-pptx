@@ -91,11 +91,13 @@ public partial class PptxWriter {
             && (!safeExtra || !s.spPrExtra.Contains("gradFill") || gradMod);
         bool needShdw = s.hasShadow
             && (!safeExtra || !s.spPrExtra.Contains("outerShdw") || shdwMod);
+        bool needLn = (s.lineDash.Length > 0 || s.lineHeadEnd.Length > 0 || s.lineTailEnd.Length > 0)
+            && (!safeExtra || (!s.spPrExtra.Contains("<a:ln") && !s.spPrExtra.Contains("<ln")));
         bool hasXfrm = s.xfrm != null;
         bool hasGeom = s.prstGeom.Length > 0;
-        if (!hasXfrm && !hasGeom && !safeExtra && !needGrad && !needShdw) { return false; }
+        if (!hasXfrm && !hasGeom && !safeExtra && !needGrad && !needShdw && !needLn) { return false; }
         string mergedExtra = "";
-        if (safeExtra || needGrad || needShdw) {
+        if (safeExtra || needGrad || needShdw || needLn) {
             string gradXml = "";
             if (needGrad) {
                 Argb endC = s.gradStartColor;
@@ -123,12 +125,47 @@ public partial class PptxWriter {
                     + "\"><a:alpha val=\"" + alphaPct.ToString()
                     + "\"/></a:srgbClr></a:outerShdw></a:effectLst>";
             }
+            string lnXml = "";
+            if (needLn) {
+                StringBuilder lsb = new StringBuilder();
+                lsb.Append("<a:ln");
+                if (s.lineWidthPt > 0.0) {
+                    int wEmu = (int)(s.lineWidthPt * 12700.0 + 0.5);
+                    lsb.Append(" w=\"");
+                    lsb.Append(wEmu);
+                    lsb.Append("\"");
+                }
+                lsb.Append(">");
+                if (!s.resolvedLineColor.IsNone()) {
+                    lsb.Append("<a:solidFill><a:srgbClr val=\"");
+                    PptxWriter.AppendHex6(lsb, s.resolvedLineColor);
+                    lsb.Append("\"/></a:solidFill>");
+                }
+                if (s.lineDash.Length > 0) {
+                    lsb.Append("<a:prstDash val=\"");
+                    PptxWriter.AppendEscAttr(lsb, s.lineDash);
+                    lsb.Append("\"/>");
+                }
+                if (s.lineHeadEnd.Length > 0) {
+                    lsb.Append("<a:headEnd type=\"");
+                    PptxWriter.AppendEscAttr(lsb, s.lineHeadEnd);
+                    lsb.Append("\"/>");
+                }
+                if (s.lineTailEnd.Length > 0) {
+                    lsb.Append("<a:tailEnd type=\"");
+                    PptxWriter.AppendEscAttr(lsb, s.lineTailEnd);
+                    lsb.Append("\"/>");
+                }
+                lsb.Append("</a:ln>");
+                lnXml = lsb.ToString();
+            }
             if (safeExtra && (needGrad || needShdw || stripGrad || stripShdw)) {
                 mergedExtra = PptxWriter.MergeSpPrExtra(s.spPrExtra, gradXml, stripGrad, shdwXml, stripShdw);
+                if (lnXml.Length > 0) { mergedExtra = mergedExtra + lnXml; }
             } else if (!needGrad && !needShdw) {
-                mergedExtra = safeExtra ? s.spPrExtra : "";
+                mergedExtra = (safeExtra ? s.spPrExtra : "") + lnXml;
             } else {
-                mergedExtra = gradXml + (safeExtra ? s.spPrExtra : "") + shdwXml;
+                mergedExtra = gradXml + (safeExtra ? s.spPrExtra : "") + lnXml + shdwXml;
             }
         }
         if (!hasXfrm && !hasGeom && mergedExtra.Length == 0) { return false; }
@@ -444,6 +481,11 @@ public partial class PptxWriter {
         }
         if (f.baseline != 0) { sb.Append(" baseline=\"").Append(f.baseline).Append("\""); }
         if (f.spc != 0) { sb.Append(" spc=\"").Append(f.spc).Append("\""); }
+        if (f.cap.Length > 0) {
+            sb.Append(" cap=\"");
+            PptxWriter.AppendEscAttr(sb, f.cap);
+            sb.Append("\"");
+        }
         string attrs = "";
         string lnXml = "";
         string midXml = "";

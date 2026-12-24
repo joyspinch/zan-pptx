@@ -1094,6 +1094,12 @@ public partial class PptxReader {
                         s.lineArgb = lc.value;
                     }
                 }
+                XmlNode pDash = n.Element("prstDash");
+                if (pDash != null) { s.lineDash = pDash.AttrOr("val", ""); }
+                XmlNode hEnd = n.Element("headEnd");
+                if (hEnd != null) { s.lineHeadEnd = hEnd.AttrOr("type", ""); }
+                XmlNode tEnd = n.Element("tailEnd");
+                if (tEnd != null) { s.lineTailEnd = tEnd.AttrOr("type", ""); }
             } else if (ln == "gradFill") {
                 if (extraSb == null) { extraSb = new StringBuilder(); }
                 XmlDocument.WriteNode(extraSb, n, 0, false);
@@ -1524,6 +1530,8 @@ public partial class PptxReader {
         if (PptxXml.TryParseInt(el.AttrOr("baseline", ""), out bl)) { f.baseline = bl; }
         int spcV = 0;
         if (PptxXml.TryParseInt(el.AttrOr("spc", ""), out spcV)) { f.spc = spcV; }
+        string cap = el.AttrOr("cap", "");
+        if (cap != null && cap.Length > 0) { f.cap = cap; }
         if (owner != null) { owner.rPrAttrs = PptxReader.AttrExtras(el, PptxReader.RunModeled); }
         List<XmlNode> kids = el.children;
         StringBuilder lnSb = null;
@@ -1605,7 +1613,7 @@ public partial class PptxReader {
     private static string[] BodyPrModeled = new string[] { "anchor", "wrap", "lIns", "tIns", "rIns", "bIns" };
     private static string[] BodyPrAutofitNames = new string[] { "noAutofit", "normAutofit", "spAutoFit" };
     private static string[] ParaModeled = new string[] { "algn", "marL", "indent", "lvl" };
-    private static string[] RunModeled = new string[] { "lang", "sz", "b", "i", "u", "strike", "baseline", "spc" };
+    private static string[] RunModeled = new string[] { "lang", "sz", "b", "i", "u", "strike", "baseline", "spc", "cap" };
     private static string[] CNvPrModeled = new string[] { "id", "name" };
     private static string[] CNvSpPrModeled = new string[] { "txBox" };
     private static string[] PhModeled = new string[] { "type", "idx" };
