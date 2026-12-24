@@ -130,6 +130,155 @@ public class Program {
         PptTableCell? dc11 = dtbl != null ? dtbl.CellAt(1, 1) : null;
         Check(dc11 != null && dc11.PlainText() == "-50000L", "decrypted mutated table cell");
         Console.WriteLine("pptx_roundtrip_crypto=ok");
+        TestParityWaveFeaturesRoundtrip();
         Console.WriteLine("failures=" + Convert.ToString(failures));
+    }
+
+    private static void TestParityWaveFeaturesRoundtrip() {
+        Presentation pres = new Presentation();
+        Slide s1 = pres.AddSlide();
+
+        PptShape tb = s1.AddTextBox(400000, 300000, 4200000, 2000000, "multi-column heading");
+        tb.txBody.anchor = "ctr";
+        tb.txBody.lIns = 100000;
+        tb.txBody.tIns = 60000;
+        tb.txBody.rIns = 120000;
+        tb.txBody.bIns = 80000;
+        tb.txBody.wrap = "square";
+        tb.txBody.rot = 540000;
+        tb.txBody.numCol = 2;
+        tb.txBody.spcCol = 182880;
+        tb.txBody.autofitKind = 2;
+        tb.txBody.fontScale = 88000;
+        tb.txBody.lnSpcReduction = 12000;
+        tb.txBody.lstLevels = new List<PptTxStyleLevel>();
+        PptTxStyleLevel lv0 = new PptTxStyleLevel();
+        lv0.defined = true;
+        lv0.paraFormat.bulletKind = 2;
+        lv0.paraFormat.bulletChar = "▪";
+        lv0.paraFormat.SetBuClr(Argb.FromRgb(180, 30, 50)).SetBuSzPct(115000).SetBuFont("Calibri");
+        lv0.runFormat.SetCap("small");
+        tb.txBody.lstLevels.Add(lv0);
+        tb.txBody.lstStyleXml = "<a:lstStyle><a:lvl1pPr><a:buClr><a:srgbClr val=\"B41E32\"/></a:buClr>"
+            + "<a:buSzPct val=\"115000\"/><a:buFont typeface=\"Calibri\"/><a:buChar char=\"▪\"/>"
+            + "<a:defRPr cap=\"small\"/></a:lvl1pPr></a:lstStyle>";
+
+        PptParagraph pDirect = tb.txBody.AddParagraph();
+        pDirect.paraFormat.bulletKind = 2;
+        pDirect.paraFormat.bulletChar = "•";
+        pDirect.paraFormat.SetBuClr(Argb.FromRgb(20, 130, 90)).SetBuSzPts(1400).SetBuFont("Arial");
+        PptRun rDirect = new PptRun();
+        rDirect.text = "direct caps bullet";
+        rDirect.runFormat.SetCap("all");
+        pDirect.runs.Add(rDirect);
+
+        PptShape vtb = s1.AddTextBox(5000000, 300000, 1800000, 2400000, "竖排与不换行");
+        vtb.txBody.vert = "eaVert";
+        vtb.txBody.wrap = "none";
+
+        PptShape line = s1.AddShape("line", 400000, 2600000, 3000000, 100000);
+        line.lineWidthPt = 2.5;
+        line.lineDash = "dash";
+        line.lineHeadEnd = "triangle";
+        line.lineTailEnd = "stealth";
+        line.resolvedLineColor = Argb.FromRgb(30, 80, 160);
+
+        PptTable tbl = new PptTable();
+        tbl.xfrm = new PptXfrm(400000, 3000000, 4400000, 1500000);
+        tbl.colWidths.Add(2200000);
+        tbl.colWidths.Add(2200000);
+        tbl.firstRow = true;
+        tbl.lastRow = true;
+        tbl.lastCol = true;
+        tbl.dirty = true;
+
+        PptTableRow tr0 = new PptTableRow();
+        PptTableCell c00 = MakeCell("竖排居中表头");
+        c00.anchor = "ctr";
+        c00.vert = "eaVert";
+        c00.anchorCtr = true;
+        c00.borderLeftColor = Argb.FromRgb(220, 38, 38);
+        c00.borderLeftWidthPt = 2.0;
+        c00.borderRightNone = true;
+        c00.borderTopColor = Argb.FromRgb(37, 99, 235);
+        c00.borderTopWidthPt = 1.5;
+        c00.borderBottomColor = Argb.FromRgb(22, 163, 74);
+        c00.borderBottomWidthPt = 3.0;
+        tr0.cells.Add(c00);
+        PptTableCell c01 = MakeCell("末列汇总");
+        c01.anchor = "b";
+        tr0.cells.Add(c01);
+        tbl.rows.Add(tr0);
+
+        PptTableRow tr1 = new PptTableRow();
+        tr1.cells.Add(MakeCell("合计行"));
+        tr1.cells.Add(MakeCell("100%"));
+        tbl.rows.Add(tr1);
+        s1.shapes.Add(tbl);
+        s1.EnsureAllShapeIds();
+
+        PptTextBody effPre = PptInherit.ResolveEffectiveTextBody(pres, s1, tb);
+        Check(effPre != null && effPre.paras.Count == 2, "ResolveEffectiveTextBody paras");
+        if (effPre != null && effPre.paras.Count == 2) {
+            Check(effPre.paras[0].paraFormat.EffectiveBuColor().R() == 180
+                && effPre.paras[0].paraFormat.buSzPct == 115000
+                && effPre.paras[0].runs[0].runFormat.cap == "small", "lstStyle cascade to para 0");
+            Check(effPre.paras[1].paraFormat.EffectiveBuColor().G() == 130
+                && effPre.paras[1].paraFormat.buSzPts == 1400
+                && effPre.paras[1].runs[0].runFormat.cap == "all", "direct para 1 overrides lstStyle");
+        }
+
+        PptxWriter writer = new PptxWriter();
+        byte[] raw = writer.Save(pres);
+        if (raw == null) { Check(false, "parity pptx save null"); return; }
+
+        PptxReader reader = new PptxReader();
+        Presentation loaded = reader.Load(raw);
+        if (loaded == null || loaded.SlideCount() != 1) { Check(false, "parity pptx load"); return; }
+        Slide ls1 = loaded.slides[0];
+        PptShape ltb = ls1.shapes[0];
+        Check(ltb.txBody.anchor == "ctr" && ltb.txBody.lIns == 100000 && ltb.txBody.tIns == 60000
+            && ltb.txBody.rIns == 120000 && ltb.txBody.bIns == 80000, "bodyPr insets+anchor roundtrip");
+        Check(ltb.txBody.wrap == "square" && ltb.txBody.rot == 540000
+            && ltb.txBody.numCol == 2 && ltb.txBody.spcCol == 182880, "bodyPr wrap/rot/numCol/spcCol roundtrip");
+        Check(ltb.txBody.autofitKind == 2 && ltb.txBody.fontScale == 88000
+            && ltb.txBody.lnSpcReduction == 12000, "bodyPr normAutofit roundtrip");
+        Check(ltb.txBody.paras[1].paraFormat.EffectiveBuColor().G() == 130
+            && ltb.txBody.paras[1].paraFormat.buSzPts == 1400
+            && ltb.txBody.paras[1].paraFormat.buFont == "Arial", "buClr/buSzPts/buFont roundtrip");
+        Check(ltb.txBody.paras[1].runs[0].runFormat.cap == "all", "a:rPr/@cap roundtrip");
+
+        ltb.txBody.lstStyleXml = "<a:lstStyle><a:lvl1pPr><a:buClr><a:srgbClr val=\"B41E32\"/></a:buClr>"
+            + "<a:buSzPct val=\"115000\"/><a:buFont typeface=\"Calibri\"/><a:buChar char=\"▪\"/>"
+            + "<a:defRPr cap=\"small\"/></a:lvl1pPr></a:lstStyle>";
+        writer.package = reader.package;
+        byte[] rawPass = writer.Save(loaded);
+        writer.package = null;
+        Presentation reloaded = rawPass != null ? reader.Load(rawPass) : null;
+        Check(reloaded != null && reloaded.SlideCount() == 1, "passthrough reload");
+        if (reloaded != null && reloaded.SlideCount() == 1) {
+            PptTextBody effPost = PptInherit.ResolveEffectiveTextBody(reloaded, reloaded.slides[0], reloaded.slides[0].shapes[0]);
+            Check(effPost != null && effPost.paras[0].paraFormat.EffectiveBuColor().R() == 180
+                && effPost.paras[0].paraFormat.buSzPct == 115000
+                && effPost.paras[0].runs[0].runFormat.cap == "small", "reloaded lstStyle cascade");
+        }
+
+        PptShape lvtb = ls1.shapes[1];
+        Check(lvtb.txBody.vert == "eaVert" && lvtb.txBody.wrap == "none", "bodyPr vert+wrap=none roundtrip");
+
+        PptShape lline = ls1.shapes[2];
+        Check(lline.lineDash == "dash" && lline.lineHeadEnd == "triangle" && lline.lineTailEnd == "stealth", "line dash/headEnd/tailEnd roundtrip");
+
+        PptTable ltbl = (PptTable)ls1.shapes[3];
+        Check(ltbl.firstRow && ltbl.lastRow && ltbl.lastCol, "tblPr lastRow/lastCol roundtrip");
+        PptTableCell lc00 = ltbl.CellAt(0, 0);
+        PptTableCell lc01 = ltbl.CellAt(0, 1);
+        if (lc00 == null || lc01 == null) { Check(false, "reloaded table cells"); return; }
+        Check(lc00.anchor == "ctr" && lc00.vert == "eaVert" && lc00.anchorCtr && lc01.anchor == "b", "tcPr anchor/vert/anchorCtr roundtrip");
+        Check(lc00.borderLeftColor.R() == 220 && Math.Abs(lc00.borderLeftWidthPt - 2.0) < 0.05, "tcPr lnL color/width roundtrip");
+        Check(lc00.borderRightNone, "tcPr lnR noFill roundtrip");
+        Check(lc00.borderTopColor.B() == 235 && Math.Abs(lc00.borderTopWidthPt - 1.5) < 0.05, "tcPr lnT color/width roundtrip");
+        Check(lc00.borderBottomColor.G() == 163 && Math.Abs(lc00.borderBottomWidthPt - 3.0) < 0.05, "tcPr lnB color/width roundtrip");
+        Console.WriteLine("pptx_parity_features=ok");
     }
 }
