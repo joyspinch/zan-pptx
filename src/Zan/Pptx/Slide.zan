@@ -45,6 +45,8 @@ public class Slide {
     public Argb resolvedBgColor;
     // 是否显示母版/版式非占位符装饰图形（p:sld showMasterSp；默认 true）。
     public bool showMasterSp;
+    // 是否在放映与默认 PDF 导出中隐藏该幻灯片（ECMA-376 p:sld show="0"；默认 false）。
+    public bool hidden;
 
     public Slide() {
         this.id = 0;
@@ -69,6 +71,7 @@ public class Slide {
         this.timingDirty = false;
         this.resolvedBgColor = Argb.None();
         this.showMasterSp = true;
+        this.hidden = false;
     }
 
     // 追加文本框（txBox=1 + prstGeom rect + 单段落文本）。返回形状供继续设格式。

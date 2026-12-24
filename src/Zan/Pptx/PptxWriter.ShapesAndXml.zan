@@ -1062,12 +1062,28 @@ public partial class PptxWriter {
         return ex + " showMasterSp=\"0\"";
     }
 
+    private static string SyncSlideShow(string extras, bool hidden) {
+        string ex = extras == null ? "" : extras;
+        if (!hidden) {
+            if (ex.Contains("show=\"0\"") || ex.Contains("show=\"false\"")) {
+                ex = ex.Replace(" show=\"0\"", "");
+                ex = ex.Replace(" show=\"false\"", "");
+            }
+            return ex;
+        }
+        if (ex.Contains(" show=\"1\"")) { return ex.Replace(" show=\"1\"", " show=\"0\""); }
+        if (ex.Contains(" show=\"true\"")) { return ex.Replace(" show=\"true\"", " show=\"0\""); }
+        if (ex.Contains(" show=\"0\"") || ex.Contains(" show=\"false\"")) { return ex; }
+        return ex + " show=\"0\"";
+    }
+
     private string SlideXml(Presentation pres, Slide slide) {
         int estCap = 2048 + slide.shapes.Count * 512;
         StringBuilder sb = new StringBuilder(estCap);
         sb.Append(PptxWriter.Head());
         sb.Append("<p:sld").Append(PptxWriter.RootAttrs());
         if (!slide.showMasterSp) { sb.Append(" showMasterSp=\"0\""); }
+        if (slide.hidden) { sb.Append(" show=\"0\""); }
         sb.Append("><p:cSld");
         if (slide.name.Length > 0) {
             sb.Append(" name=\"");

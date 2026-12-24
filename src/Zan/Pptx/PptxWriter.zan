@@ -1120,7 +1120,7 @@ public partial class PptxWriter {
         StringBuilder sb = new StringBuilder();
         sb.Append(PptxWriter.Head());
         sb.Append("<p:sld" + PptxWriter.RootAttrs() +
-            PptxWriter.SyncShowMasterSp(this.package.RootAttrExtras(sPath), slide.showMasterSp) + ">");
+            PptxWriter.SyncSlideShow(PptxWriter.SyncShowMasterSp(this.package.RootAttrExtras(sPath), slide.showMasterSp), slide.hidden) + ">");
         sb.Append(slide.sldRaw.At(0));
         sb.Append("<p:cSld");
         if (slide.name.Length > 0) { sb.Append(" name=\"" + PptxWriter.EscAttrV(slide.name) + "\""); }

@@ -653,6 +653,8 @@ public partial class PptxReader {
             }
             string sldSms = sRoot.AttrOr("showMasterSp", "");
             if (sldSms == "0" || sldSms == "false") { slide.showMasterSp = false; }
+            string sldShow = sRoot.AttrOr("show", "");
+            if (sldShow == "0" || sldShow == "false") { slide.hidden = true; }
             // slide 级关系（布局 + 图片）。
             Dictionary<string, PptRel> sRelMap = this.LoadPartRels(slidePath, true);
             XmlNode sClrMapOvr = sRoot.Element("clrMapOvr");
