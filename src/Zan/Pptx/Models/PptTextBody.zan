@@ -13,6 +13,8 @@ public class PptTextBody {
     public string wrap;
     // 文字排版方向（a:bodyPr vert 属性："horz"/"vert"/"vert270"/"eaVert"/"wordArtVert"；""=未设置）。
     public string vert;
+    // 文本体旋转角（a:bodyPr rot 属性，1/60000 度；0=未旋转）。
+    public int rot;
     // 文本框分栏数（a:bodyPr numCol，1..16；0=未设置，按 1 栏处理）。
     public int numCol;
     // 文本框栏间距（a:bodyPr spcCol，EMU；-1=未设置）。
@@ -44,6 +46,7 @@ public class PptTextBody {
         this.bIns = -1;
         this.wrap = "";
         this.vert = "";
+        this.rot = 0;
         this.numCol = 0;
         this.spcCol = -1;
         this.autofitKind = 0;

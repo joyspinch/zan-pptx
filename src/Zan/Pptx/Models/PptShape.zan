@@ -248,6 +248,7 @@ public class PptTableCell {
             ntb.bIns = this.txBody.bIns;
             ntb.wrap = this.txBody.wrap;
             ntb.vert = this.txBody.vert;
+            ntb.rot = this.txBody.rot;
             ntb.numCol = this.txBody.numCol;
             ntb.spcCol = this.txBody.spcCol;
             ntb.autofitKind = this.txBody.autofitKind;

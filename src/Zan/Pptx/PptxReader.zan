@@ -1271,6 +1271,7 @@ public partial class PptxReader {
                 if (PptxXml.TryParseInt(n.AttrOr("bIns", ""), out iv) && iv >= 0) { tb.bIns = iv; }
                 if (PptxXml.TryParseInt(n.AttrOr("numCol", ""), out iv) && iv > 0) { tb.numCol = iv; }
                 if (PptxXml.TryParseInt(n.AttrOr("spcCol", ""), out iv) && iv >= 0) { tb.spcCol = iv; }
+                if (PptxXml.TryParseInt(n.AttrOr("rot", ""), out iv)) { tb.rot = iv; }
                 if (n.Element("noAutofit") != null) {
                     tb.autofitKind = 1;
                 } else {
@@ -1613,7 +1614,7 @@ public partial class PptxReader {
     }
 
     // 建模占用的属性名（其余属性进原文留存串）。
-    private static string[] BodyPrModeled = new string[] { "anchor", "wrap", "vert", "lIns", "tIns", "rIns", "bIns", "numCol", "spcCol" };
+    private static string[] BodyPrModeled = new string[] { "anchor", "wrap", "vert", "lIns", "tIns", "rIns", "bIns", "numCol", "spcCol", "rot" };
     private static string[] BodyPrAutofitNames = new string[] { "noAutofit", "normAutofit", "spAutoFit" };
     private static string[] ParaModeled = new string[] { "algn", "marL", "indent", "lvl" };
     private static string[] RunModeled = new string[] { "lang", "sz", "b", "i", "u", "strike", "baseline", "spc", "cap" };
