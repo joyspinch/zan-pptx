@@ -1,3 +1,5 @@
+using Zan.Office.Core;
+
 namespace Zan.Pptx;
 
 // 段落级直接格式（a:pPr）。"未设置"哨兵口径与 Docx 同思路。
@@ -6,6 +8,7 @@ namespace Zan.Pptx;
 //   lnSpcPct 一律 **千分之一百分点**（a:lnSpc/a:spcPct val="100000" = 100%）。
 //   spcBefPts/spcAftPts 一律 **百分之一磅**（a:spcPts val="500" = 5pt）。
 //   bulletKind: 0=未设置/继承, 1=buNone(无), 2=buChar(符号), 3=buAutoNum(编号)。
+//   buSzPct: 千分之一百分点（a:buSzPct/@val，100000 = 100%）；buSzPts: 百分之一磅（a:buSzPts/@val，1800 = 18pt）。
 // 与 Zan.TextLayout.ParagraphStyle 的映射见 API 对接提示。
 public class PptParaFormat {
     // 对齐（algn 属性原文："l"/"ctr"/"r"/"just"/"justLow"/"dist"/"thruDist"；""=未设置——按 l）。
@@ -42,6 +45,16 @@ public class PptParaFormat {
     public string bulletAutoType;
     // 自动编号起始值（buAutoNum/@startAt；0=默认1）。
     public int bulletStartAt;
+    // 项目符号显式颜色（a:buClr/a:srgbClr）；Argb.None() = 未设置。
+    public Argb buClr;
+    // 项目符号主题解析色（a:buClr/a:schemeClr 等供渲染用，不污染写侧）。
+    public Argb resolvedBuClr;
+    // 项目符号百分比字号（a:buSzPct/@val，千分之一百分点；0=未设置）。
+    public int buSzPct;
+    // 项目符号固定磅值字号（a:buSzPts/@val，百分之一磅；0=未设置；与 buSzPct 互斥）。
+    public int buSzPts;
+    // 项目符号字体（a:buFont/@typeface；""=未设置）。
+    public string buFont;
 
     public PptParaFormat() {
         this.algn = "";
@@ -58,6 +71,11 @@ public class PptParaFormat {
         this.bulletChar = "";
         this.bulletAutoType = "";
         this.bulletStartAt = 0;
+        this.buClr = Argb.None();
+        this.resolvedBuClr = Argb.None();
+        this.buSzPct = 0;
+        this.buSzPts = 0;
+        this.buFont = "";
     }
 
     // 是否有任何已设字段（全空 = 不写 a:pPr）。
@@ -70,6 +88,9 @@ public class PptParaFormat {
         if (this.lnSpcPts != 0) { return true; }
         if (this.HasSpcBef() || this.HasSpcAft()) { return true; }
         if (this.bulletKind != 0) { return true; }
+        if (!this.buClr.IsNone()) { return true; }
+        if (this.buSzPct > 0 || this.buSzPts > 0) { return true; }
+        if (this.buFont.Length > 0) { return true; }
         return false;
     }
 
@@ -79,6 +100,11 @@ public class PptParaFormat {
 
     public bool HasSpcAft() {
         return this.hasSpcAftPts || this.spcAftPts != 0 || this.spcAftPct >= 0;
+    }
+
+    public Argb EffectiveBuColor() {
+        if (!this.buClr.IsNone()) { return this.buClr; }
+        return this.resolvedBuClr;
     }
 
     // 深拷贝。
@@ -103,6 +129,11 @@ public class PptParaFormat {
         f.bulletChar = this.bulletChar;
         f.bulletAutoType = this.bulletAutoType;
         f.bulletStartAt = this.bulletStartAt;
+        f.buClr = this.buClr;
+        f.resolvedBuClr = this.resolvedBuClr;
+        f.buSzPct = this.buSzPct;
+        f.buSzPts = this.buSzPts;
+        f.buFont = this.buFont;
         return f;
     }
 
@@ -175,6 +206,28 @@ public class PptParaFormat {
         this.bulletChar = "";
         this.bulletAutoType = (autoType != null && autoType.Length > 0) ? autoType : "arabicPeriod";
         this.bulletStartAt = startAt;
+        return this;
+    }
+
+    public PptParaFormat SetBuClr(Argb c) {
+        this.buClr = c;
+        return this;
+    }
+
+    public PptParaFormat SetBuSzPct(int per100k) {
+        this.buSzPct = per100k;
+        this.buSzPts = 0;
+        return this;
+    }
+
+    public PptParaFormat SetBuSzPts(int hundredthsPt) {
+        this.buSzPts = hundredthsPt;
+        this.buSzPct = 0;
+        return this;
+    }
+
+    public PptParaFormat SetBuFont(string typeface) {
+        this.buFont = typeface == null ? "" : typeface;
         return this;
     }
 }

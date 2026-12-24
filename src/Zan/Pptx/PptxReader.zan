@@ -1413,9 +1413,49 @@ public partial class PptxReader {
                 f.bulletAutoType = n.AttrOr("type", "arabicPeriod");
                 int sa = 0;
                 if (PptxXml.TryParseInt(n.AttrOr("startAt", ""), out sa)) { f.bulletStartAt = sa; }
-            } else if (ln == "buClr" || ln == "buSzPct" || ln == "buSzPts" || ln == "buSzNone" ||
-                       ln == "buFont" || ln == "buFontTx" || ln == "tabLst" || ln == "defRPr" || ln == "extLst") {
-                // bullet 样式修饰/tab/默认 run 格式：原文保留。
+            } else if (ln == "buClr") {
+                XmlNode srgb = n.Element("srgbClr");
+                if (srgb != null) {
+                    Argb got = Argb.None();
+                    if (Argb.TryParse(srgb.AttrOr("val", ""), out got)) { f.buClr = got; }
+                    bool hasColorMods = false;
+                    List<XmlNode> srgbKids = srgb.children;
+                    int skc = srgbKids != null ? srgbKids.Count : 0;
+                    for (int si = 0; si < skc; si = si + 1) {
+                        if (srgbKids[si].kind == 0) { hasColorMods = true; break; }
+                    }
+                    if (hasColorMods) {
+                        Argb mod = PptxReader.ResolveSchemeColorWithTheme(this.curPres, n, this.curClrMap, this.curThemeColors);
+                        if (!mod.IsNone()) {
+                            f.buClr = mod;
+                            f.resolvedBuClr = mod;
+                        }
+                    }
+                } else {
+                    if (owner != null) {
+                        if (pRawSb == null) { pRawSb = new StringBuilder(); }
+                        pRawSb.Append(PptxReader.RawXml(n));
+                    }
+                    Argb resBc = PptxReader.ResolveSchemeColorWithTheme(this.curPres, n, this.curClrMap, this.curThemeColors);
+                    if (!resBc.IsNone()) { f.resolvedBuClr = resBc; }
+                }
+            } else if (ln == "buSzPct") {
+                int bsp = 0;
+                if (PptxXml.TryParseInt(n.AttrOr("val", ""), out bsp) && bsp > 0) {
+                    f.buSzPct = bsp;
+                    f.buSzPts = 0;
+                }
+            } else if (ln == "buSzPts") {
+                int bsp2 = 0;
+                if (PptxXml.TryParseInt(n.AttrOr("val", ""), out bsp2) && bsp2 > 0) {
+                    f.buSzPts = bsp2;
+                    f.buSzPct = 0;
+                }
+            } else if (ln == "buFont") {
+                f.buFont = n.AttrOr("typeface", "");
+            } else if (ln == "buSzNone" || ln == "buFontTx" || ln == "buClrTx" ||
+                       ln == "tabLst" || ln == "defRPr" || ln == "extLst") {
+                // 其余 bullet 修饰/tab/默认 run 格式：原文保留。
                 if (owner != null) {
                     if (pRawSb == null) { pRawSb = new StringBuilder(); }
                     pRawSb.Append(PptxReader.RawXml(n));

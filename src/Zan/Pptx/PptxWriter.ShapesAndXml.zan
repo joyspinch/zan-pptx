@@ -343,8 +343,9 @@ public partial class PptxWriter {
             raw = owner.rawXml;
         }
         if (attrs.Length > 0) { sb.Append(attrs); }
+        bool hasBulletProps = !f.buClr.IsNone() || f.buSzPct > 0 || f.buSzPts > 0 || (f.buFont != null && f.buFont.Length > 0);
         if (f.lnSpcPct == 0 && f.lnSpcPts == 0 && !f.HasSpcBef() && !f.HasSpcAft()
-            && f.bulletKind == 0 && raw.Length == 0) {
+            && f.bulletKind == 0 && !hasBulletProps && raw.Length == 0) {
             sb.Append("/>");
             return;
         }
@@ -366,8 +367,31 @@ public partial class PptxWriter {
         }
         string beforeBu = "";
         string afterBu = raw;
-        if (f.bulletKind != 0 && raw.Length > 0) {
+        if ((f.bulletKind != 0 || hasBulletProps) && raw.Length > 0) {
             PptxWriter.SplitParaRawForBullet(raw, out beforeBu, out afterBu);
+        }
+        bool rawHasBuClr = beforeBu.Length > 0 && beforeBu.IndexOf("buClr") >= 0;
+        if (!f.buClr.IsNone()) {
+            sb.Append("<a:buClr><a:srgbClr val=\"");
+            PptxWriter.AppendHex6(sb, f.buClr);
+            sb.Append("\"/></a:buClr>");
+        } else if (rawHasBuClr) {
+            sb.Append(beforeBu);
+            beforeBu = "";
+        }
+        if (f.buSzPct > 0) {
+            sb.Append("<a:buSzPct val=\"");
+            sb.Append(f.buSzPct);
+            sb.Append("\"/>");
+        } else if (f.buSzPts > 0) {
+            sb.Append("<a:buSzPts val=\"");
+            sb.Append(f.buSzPts);
+            sb.Append("\"/>");
+        }
+        if (f.buFont != null && f.buFont.Length > 0) {
+            sb.Append("<a:buFont typeface=\"");
+            PptxWriter.AppendEscAttr(sb, f.buFont);
+            sb.Append("\"/>");
         }
         if (beforeBu.Length > 0) { sb.Append(beforeBu); }
         if (f.bulletKind == 1) {

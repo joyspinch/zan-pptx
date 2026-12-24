@@ -187,11 +187,24 @@ public class PptInherit {
                 pf.spcAftPct = mpf.spcAftPct;
             }
         }
-        if (allowBullet && pf.bulletKind == 0 && mpf.bulletKind > 0) {
-            pf.bulletKind = mpf.bulletKind;
-            pf.bulletChar = mpf.bulletChar;
-            pf.bulletAutoType = mpf.bulletAutoType;
-            pf.bulletStartAt = mpf.bulletStartAt;
+        if (allowBullet && pf.bulletKind != 1) {
+            if (pf.bulletKind == 0 && mpf.bulletKind > 0) {
+                pf.bulletKind = mpf.bulletKind;
+                pf.bulletChar = mpf.bulletChar;
+                pf.bulletAutoType = mpf.bulletAutoType;
+                pf.bulletStartAt = mpf.bulletStartAt;
+            }
+            if (pf.buClr.IsNone() && pf.resolvedBuClr.IsNone()) {
+                if (!mpf.buClr.IsNone()) { pf.buClr = mpf.buClr; }
+                else if (!mpf.resolvedBuClr.IsNone()) { pf.resolvedBuClr = mpf.resolvedBuClr; }
+            }
+            if (pf.buSzPct == 0 && pf.buSzPts == 0) {
+                if (mpf.buSzPct > 0) { pf.buSzPct = mpf.buSzPct; }
+                else if (mpf.buSzPts > 0) { pf.buSzPts = mpf.buSzPts; }
+            }
+            if (pf.buFont.Length == 0 && mpf.buFont.Length > 0) {
+                pf.buFont = mpf.buFont;
+            }
         }
     }
 
