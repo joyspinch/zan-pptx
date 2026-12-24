@@ -11,6 +11,8 @@ public class PptTextBody {
     public int bIns;
     // 自动换行模式（a:bodyPr wrap 属性："square"/"none"；""=未设置）。
     public string wrap;
+    // 文字排版方向（a:bodyPr vert 属性："horz"/"vert"/"vert270"/"eaVert"/"wordArtVert"；""=未设置）。
+    public string vert;
     // 文本框分栏数（a:bodyPr numCol，1..16；0=未设置，按 1 栏处理）。
     public int numCol;
     // 文本框栏间距（a:bodyPr spcCol，EMU；-1=未设置）。
@@ -41,6 +43,7 @@ public class PptTextBody {
         this.rIns = -1;
         this.bIns = -1;
         this.wrap = "";
+        this.vert = "";
         this.numCol = 0;
         this.spcCol = -1;
         this.autofitKind = 0;

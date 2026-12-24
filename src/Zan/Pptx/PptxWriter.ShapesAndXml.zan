@@ -216,6 +216,11 @@ public partial class PptxWriter {
             PptxWriter.AppendEscAttr(sb, tb.wrap);
             sb.Append("\"");
         }
+        if (tb.vert != null && tb.vert.Length > 0) {
+            sb.Append(" vert=\"");
+            PptxWriter.AppendEscAttr(sb, tb.vert);
+            sb.Append("\"");
+        }
         if (tb.lIns >= 0) {
             sb.Append(" lIns=\"");
             sb.Append(tb.lIns);

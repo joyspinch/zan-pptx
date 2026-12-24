@@ -1263,6 +1263,7 @@ public partial class PptxReader {
             if (ln == "bodyPr") {
                 tb.anchor = n.AttrOr("anchor", "");
                 tb.wrap = n.AttrOr("wrap", "");
+                tb.vert = n.AttrOr("vert", "");
                 int iv = 0;
                 if (PptxXml.TryParseInt(n.AttrOr("lIns", ""), out iv) && iv >= 0) { tb.lIns = iv; }
                 if (PptxXml.TryParseInt(n.AttrOr("tIns", ""), out iv) && iv >= 0) { tb.tIns = iv; }
@@ -1612,7 +1613,7 @@ public partial class PptxReader {
     }
 
     // 建模占用的属性名（其余属性进原文留存串）。
-    private static string[] BodyPrModeled = new string[] { "anchor", "wrap", "lIns", "tIns", "rIns", "bIns", "numCol", "spcCol" };
+    private static string[] BodyPrModeled = new string[] { "anchor", "wrap", "vert", "lIns", "tIns", "rIns", "bIns", "numCol", "spcCol" };
     private static string[] BodyPrAutofitNames = new string[] { "noAutofit", "normAutofit", "spAutoFit" };
     private static string[] ParaModeled = new string[] { "algn", "marL", "indent", "lvl" };
     private static string[] RunModeled = new string[] { "lang", "sz", "b", "i", "u", "strike", "baseline", "spc", "cap" };
