@@ -1245,7 +1245,7 @@ public partial class PptxReader {
 
     // ---- 文本体 ----
 
-    // p:txBody：bodyPr 摘要 + a:p 段落序列。
+    // p:txBody：bodyPr 摘要 + a:lstStyle 样式表 + a:p 段落序列。
     public PptTextBody ParseTxBody(XmlNode el) {
         PptTextBody tb = new PptTextBody();
         List<XmlNode> kids = el.children;
@@ -1256,10 +1256,31 @@ public partial class PptxReader {
             string ln = n.LocalName();
             if (ln == "bodyPr") {
                 tb.anchor = n.AttrOr("anchor", "");
+                tb.wrap = n.AttrOr("wrap", "");
+                int iv = 0;
+                if (PptxXml.TryParseInt(n.AttrOr("lIns", ""), out iv) && iv >= 0) { tb.lIns = iv; }
+                if (PptxXml.TryParseInt(n.AttrOr("tIns", ""), out iv) && iv >= 0) { tb.tIns = iv; }
+                if (PptxXml.TryParseInt(n.AttrOr("rIns", ""), out iv) && iv >= 0) { tb.rIns = iv; }
+                if (PptxXml.TryParseInt(n.AttrOr("bIns", ""), out iv) && iv >= 0) { tb.bIns = iv; }
+                if (n.Element("noAutofit") != null) {
+                    tb.autofitKind = 1;
+                } else {
+                    XmlNode norm = n.Element("normAutofit");
+                    if (norm != null) {
+                        tb.autofitKind = 2;
+                        int fs = 0;
+                        if (PptxXml.TryParseInt(norm.AttrOr("fontScale", ""), out fs) && fs > 0) { tb.fontScale = fs; }
+                        int lsr = 0;
+                        if (PptxXml.TryParseInt(norm.AttrOr("lnSpcReduction", ""), out lsr) && lsr > 0) { tb.lnSpcReduction = lsr; }
+                    } else if (n.Element("spAutoFit") != null) {
+                        tb.autofitKind = 3;
+                    }
+                }
                 tb.bodyPrAttrs = PptxReader.AttrExtras(n, PptxReader.BodyPrModeled);
-                tb.bodyPrXml = PptxReader.InnerXml(n);
+                tb.bodyPrXml = PptxReader.InnerXmlExcept(n, PptxReader.BodyPrAutofitNames);
             } else if (ln == "lstStyle") {
                 tb.lstStyleXml = PptxReader.RawXml(n);
+                this.ParseLstStyleLevels(n, tb);
             } else if (ln == "p") {
                 tb.paras.Add(this.ParsePara(n));
             } else {
@@ -1267,6 +1288,34 @@ public partial class PptxReader {
             }
         }
         return tb;
+    }
+
+    private void ParseLstStyleLevels(XmlNode lstEl, PptTextBody tb) {
+        if (lstEl == null || tb == null) { return; }
+        List<XmlNode> kids = lstEl.ElementChildren();
+        if (kids == null || kids.Count == 0) { return; }
+        for (int i = 0; i < kids.Count; i = i + 1) {
+            XmlNode n = kids[i];
+            string ln = n.LocalName();
+            int idx = -1;
+            if (ln == "defPPr") { idx = 0; }
+            else if (ln.Length == 7 && ln.StartsWith("lvl") && ln.EndsWith("pPr")) {
+                int lvNum = (ln[3] & 255) - 48;
+                if (lvNum >= 1 && lvNum <= 9) { idx = lvNum - 1; }
+            }
+            if (idx < 0 || idx > 8) { continue; }
+            if (tb.lstLevels == null) {
+                tb.lstLevels = new List<PptTxStyleLevel>();
+                for (int k = 0; k < 9; k = k + 1) { tb.lstLevels.Add(new PptTxStyleLevel()); }
+            }
+            PptTxStyleLevel dst = tb.lstLevels[idx];
+            this.ParseParaFormat(n, dst.paraFormat, null);
+            XmlNode defR = n.Element("defRPr");
+            if (defR != null) {
+                this.ParseRunFormat(defR, dst.runFormat, null);
+            }
+            dst.defined = true;
+        }
     }
 
     // a:p：pPr + run 序列（a:r / a:br / a:fld）。
@@ -1513,7 +1562,8 @@ public partial class PptxReader {
     }
 
     // 建模占用的属性名（其余属性进原文留存串）。
-    private static string[] BodyPrModeled = new string[] { "anchor" };
+    private static string[] BodyPrModeled = new string[] { "anchor", "wrap", "lIns", "tIns", "rIns", "bIns" };
+    private static string[] BodyPrAutofitNames = new string[] { "noAutofit", "normAutofit", "spAutoFit" };
     private static string[] ParaModeled = new string[] { "algn", "marL", "indent", "lvl" };
     private static string[] RunModeled = new string[] { "lang", "sz", "b", "i", "u", "strike", "baseline", "spc" };
     private static string[] CNvPrModeled = new string[] { "id", "name" };

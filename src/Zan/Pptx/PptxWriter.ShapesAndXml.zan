@@ -169,19 +169,65 @@ public partial class PptxWriter {
 
     private void TxBodyXmlWithTag(StringBuilder sb, PptTextBody tb, string tag) {
         bool rawOn = this.RawEnabled();
-        sb.Append("<").Append(tag).Append(">");
+        sb.Append("<");
+        sb.Append(tag);
+        sb.Append(">");
         string bodyRaw = rawOn ? tb.bodyPrXml : "";
-        if (tb.anchor.Length > 0) {
-            sb.Append("<a:bodyPr anchor=\"");
+        sb.Append("<a:bodyPr");
+        if (tb.wrap != null && tb.wrap.Length > 0) {
+            sb.Append(" wrap=\"");
+            PptxWriter.AppendEscAttr(sb, tb.wrap);
+            sb.Append("\"");
+        }
+        if (tb.lIns >= 0) {
+            sb.Append(" lIns=\"");
+            sb.Append(tb.lIns);
+            sb.Append("\"");
+        }
+        if (tb.tIns >= 0) {
+            sb.Append(" tIns=\"");
+            sb.Append(tb.tIns);
+            sb.Append("\"");
+        }
+        if (tb.rIns >= 0) {
+            sb.Append(" rIns=\"");
+            sb.Append(tb.rIns);
+            sb.Append("\"");
+        }
+        if (tb.bIns >= 0) {
+            sb.Append(" bIns=\"");
+            sb.Append(tb.bIns);
+            sb.Append("\"");
+        }
+        if (tb.anchor != null && tb.anchor.Length > 0) {
+            sb.Append(" anchor=\"");
             PptxWriter.AppendEscAttr(sb, tb.anchor);
             sb.Append("\"");
-            if (rawOn && tb.bodyPrAttrs.Length > 0) { sb.Append(tb.bodyPrAttrs); }
-        } else {
-            sb.Append("<a:bodyPr");
-            if (rawOn && tb.bodyPrAttrs.Length > 0) { sb.Append(tb.bodyPrAttrs); }
         }
-        if (bodyRaw.Length > 0) {
-            sb.Append(">").Append(bodyRaw).Append("</a:bodyPr>");
+        if (rawOn && tb.bodyPrAttrs.Length > 0) { sb.Append(tb.bodyPrAttrs); }
+        bool hasAutofit = tb.autofitKind >= 1 && tb.autofitKind <= 3;
+        if (hasAutofit || bodyRaw.Length > 0) {
+            sb.Append(">");
+            if (tb.autofitKind == 1) {
+                sb.Append("<a:noAutofit/>");
+            } else if (tb.autofitKind == 2) {
+                sb.Append("<a:normAutofit");
+                if (tb.fontScale > 0) {
+                    sb.Append(" fontScale=\"");
+                    sb.Append(tb.fontScale);
+                    sb.Append("\"");
+                }
+                if (tb.lnSpcReduction > 0) {
+                    sb.Append(" lnSpcReduction=\"");
+                    sb.Append(tb.lnSpcReduction);
+                    sb.Append("\"");
+                }
+                sb.Append("/>");
+            } else if (tb.autofitKind == 3) {
+                sb.Append("<a:spAutoFit/>");
+            }
+            if (bodyRaw.Length > 0) { sb.Append(bodyRaw); }
+            sb.Append("</a:bodyPr>");
         } else {
             sb.Append("/>");
         }
@@ -1376,8 +1422,29 @@ public partial class PptxWriter {
                 } else {
                     sb.Append("<a:txBody><a:bodyPr/><a:lstStyle/><a:p/></a:txBody>");
                 }
-                sb.Append("<a:tcPr marL=\"").Append(cell.marL).Append("\" marR=\"").Append(cell.marR)
-                    .Append("\" marT=\"").Append(cell.marT).Append("\" marB=\"").Append(cell.marB).Append("\">");
+                sb.Append("<a:tcPr marL=\"");
+                sb.Append(cell.marL);
+                sb.Append("\" marR=\"");
+                sb.Append(cell.marR);
+                sb.Append("\" marT=\"");
+                sb.Append(cell.marT);
+                sb.Append("\" marB=\"");
+                sb.Append(cell.marB);
+                sb.Append("\"");
+                if (cell.vert != null && cell.vert.Length > 0) {
+                    sb.Append(" vert=\"");
+                    PptxWriter.AppendEscAttr(sb, cell.vert);
+                    sb.Append("\"");
+                }
+                if (cell.anchor != null && cell.anchor.Length > 0) {
+                    sb.Append(" anchor=\"");
+                    PptxWriter.AppendEscAttr(sb, cell.anchor);
+                    sb.Append("\"");
+                }
+                if (cell.anchorCtr) {
+                    sb.Append(" anchorCtr=\"1\"");
+                }
+                sb.Append(">");
                 if (!cell.borderColor.IsNone()) {
                     int bwEmu = cell.borderWidthPt > 0.0 ? Units.RoundHalfUp(Units.EmuFromPoints(cell.borderWidthPt)) : 12700;
                     PptxWriter.AppendTableBorderSide(sb, "lnL", bwEmu, cell.borderColor);

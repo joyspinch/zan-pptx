@@ -185,6 +185,9 @@ public class PptTableCell {
     public int marR;
     public int marT;
     public int marB;
+    public string anchor;
+    public string vert;
+    public bool anchorCtr;
 
     public PptTableCell() {
         this.txBody = new PptTextBody();
@@ -199,6 +202,9 @@ public class PptTableCell {
         this.marR = 91440;
         this.marT = 45720;
         this.marB = 45720;
+        this.anchor = "";
+        this.vert = "";
+        this.anchorCtr = false;
     }
 
     public string PlainText() {
@@ -224,9 +230,21 @@ public class PptTableCell {
         dst.marR = this.marR;
         dst.marT = this.marT;
         dst.marB = this.marB;
+        dst.anchor = this.anchor;
+        dst.vert = this.vert;
+        dst.anchorCtr = this.anchorCtr;
         if (this.txBody != null) {
             PptTextBody ntb = new PptTextBody();
             ntb.anchor = this.txBody.anchor;
+            ntb.lIns = this.txBody.lIns;
+            ntb.tIns = this.txBody.tIns;
+            ntb.rIns = this.txBody.rIns;
+            ntb.bIns = this.txBody.bIns;
+            ntb.wrap = this.txBody.wrap;
+            ntb.autofitKind = this.txBody.autofitKind;
+            ntb.fontScale = this.txBody.fontScale;
+            ntb.lnSpcReduction = this.txBody.lnSpcReduction;
+            ntb.lstLevels = this.txBody.lstLevels;
             ntb.bodyPrAttrs = this.txBody.bodyPrAttrs;
             ntb.bodyPrXml = this.txBody.bodyPrXml;
             ntb.lstStyleXml = this.txBody.lstStyleXml;

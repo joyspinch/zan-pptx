@@ -1,30 +1,59 @@
 namespace Zan.Pptx;
 
-// 文本体（p:txBody）：bodyPr 摘要 + 有序段落序列。
-// 已知边界：lstStyle（文本体级样式表）、bodyPr 的其余属性（wrap/ins/lIns/…
-// 与列数）本版不建模；a:bodyPr 元素存在性在写侧恒输出（OOXML 要求它是 txBody
-// 第一个子元素）。
+// 文本体（p:txBody）：bodyPr 摘要 + 文本体级样式表（a:lstStyle）+ 有序段落序列。
 public class PptTextBody {
     // 垂直对齐（a:bodyPr anchor 属性原文："t"/"ctr"/"b"/"just"/"dist"；""=未设置）。
     public string anchor;
+    // 文本内边距（a:bodyPr lIns/tIns/rIns/bIns，EMU；-1=未设置，OOXML 默认左右 91440、上下 45720）。
+    public int lIns;
+    public int tIns;
+    public int rIns;
+    public int bIns;
+    // 自动换行模式（a:bodyPr wrap 属性："square"/"none"；""=未设置）。
+    public string wrap;
+    // 自动调整模式：0=未设置，1=noAutofit，2=normAutofit，3=spAutoFit。
+    public int autofitKind;
+    // normAutofit 字号缩放比例（千分之一百分点，如 85000=85%；0=未设置）。
+    public int fontScale;
+    // normAutofit 行距缩减比例（千分之一百分点，如 15000=缩减 15%；0=未设置）。
+    public int lnSpcReduction;
+    // 文本体级样式表（a:lstStyle 下的 lvl1pPr..lvl9pPr；null=未设置）。
+    public List<PptTxStyleLevel> lstLevels;
     // 有序段落序列。
     public List<PptParagraph> paras;
-    // 未建模原文留存（W10b）：bodyPrAttrs = a:bodyPr 里除 anchor 之外的属性串
-    //（" wrap=\"square\" lIns=\"91440\""）；lstStyleXml = a:lstStyle 原文。
+    // 未建模原文留存（W10b）：bodyPrAttrs = a:bodyPr 里除已建模属性之外的属性串；
+    // lstStyleXml = a:lstStyle 原文。
     // 写侧透传路径按 schema 位插回（bodyPr 属性、lstStyle 元素）。
     public string bodyPrAttrs;
     public string lstStyleXml;
-    // 未建模原文留存（W10b）：bodyPrXml = a:bodyPr 的子元素原文
-    //（a:noAutofit/a:normAutofit/a:spAutoFit/a:prstTxWarp/a:scene3d/a:sp3d/
-    // a:flatTx/a:extLst）。
+    // 未建模原文留存（W10b）：bodyPrXml = a:bodyPr 除 autofit 外的子元素原文
+    //（a:prstTxWarp/a:scene3d/a:sp3d/a:flatTx/a:extLst）。
     public string bodyPrXml;
 
     public PptTextBody() {
         this.anchor = "";
+        this.lIns = -1;
+        this.tIns = -1;
+        this.rIns = -1;
+        this.bIns = -1;
+        this.wrap = "";
+        this.autofitKind = 0;
+        this.fontScale = 0;
+        this.lnSpcReduction = 0;
+        this.lstLevels = null;
         this.paras = new List<PptParagraph>();
         this.bodyPrAttrs = "";
         this.lstStyleXml = "";
         this.bodyPrXml = "";
+    }
+
+    public PptTxStyleLevel LstLevelAt(int lvl) {
+        if (this.lstLevels == null || this.lstLevels.Count == 0) { return null; }
+        int idx = lvl < 0 ? 0 : (lvl > 8 ? 8 : lvl);
+        if (idx < this.lstLevels.Count && this.lstLevels[idx] != null && this.lstLevels[idx].defined) {
+            return this.lstLevels[idx];
+        }
+        return null;
     }
 
     // 追加一个段落（可先 AddParagraph() 再 AddRun）。

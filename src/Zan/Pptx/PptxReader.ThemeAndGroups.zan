@@ -1004,6 +1004,17 @@ public partial class PptxReader {
                     if (PptxXml.TryParseInt(tcPr.AttrOr("marR", ""), out mv)) { cell.marR = mv; }
                     if (PptxXml.TryParseInt(tcPr.AttrOr("marT", ""), out mv)) { cell.marT = mv; }
                     if (PptxXml.TryParseInt(tcPr.AttrOr("marB", ""), out mv)) { cell.marB = mv; }
+                    string anc = tcPr.AttrOr("anchor", "");
+                    if (anc.Length > 0) {
+                        cell.anchor = anc;
+                        if (cell.txBody != null && (cell.txBody.anchor == null || cell.txBody.anchor.Length == 0)) {
+                            cell.txBody.anchor = anc;
+                        }
+                    }
+                    string vrt = tcPr.AttrOr("vert", "");
+                    if (vrt.Length > 0) { cell.vert = vrt; }
+                    string actr = tcPr.AttrOr("anchorCtr", "");
+                    if (actr == "1" || actr == "true") { cell.anchorCtr = true; }
                     XmlNode fill = tcPr.Element("solidFill");
                     if (fill != null) {
                         cell.fillColor = PptxReader.ResolveSchemeColorWithTheme(pres, fill, this.curClrMap, this.curThemeColors);

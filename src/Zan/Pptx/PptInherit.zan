@@ -160,52 +160,123 @@ public class PptInherit {
         return null;
     }
 
-    // 渲染专用有效文本体：在 EffectiveTextBody 基础上叠加母版 p:txStyles（titleStyle/bodyStyle/otherStyle + lvl1..9pPr）
-    // 的缺省字号/粗斜体/主题色/字体/对齐/缩进/项目符号。原始模型不被就地修改，透传写回零污染。
+    private static void ApplyStyleLevelToPara(PptParaFormat pf, PptTxStyleLevel lv, bool allowBullet) {
+        if (pf == null || lv == null) { return; }
+        PptParaFormat mpf = lv.paraFormat;
+        if (mpf == null) { return; }
+        if (pf.algn.Length == 0 && mpf.algn.Length > 0) { pf.algn = mpf.algn; }
+        if (!pf.hasMarL && mpf.hasMarL) { pf.marL = mpf.marL; pf.hasMarL = true; }
+        if (!pf.hasIndent && mpf.hasIndent) { pf.indent = mpf.indent; pf.hasIndent = true; }
+        if (pf.lnSpcPct == 0 && pf.lnSpcPts == 0) {
+            if (mpf.lnSpcPct > 0) { pf.lnSpcPct = mpf.lnSpcPct; }
+            else if (mpf.lnSpcPts > 0) { pf.lnSpcPts = mpf.lnSpcPts; }
+        }
+        if (!pf.HasSpcBef() && mpf.HasSpcBef()) {
+            if (mpf.hasSpcBefPts || mpf.spcBefPts != 0) {
+                pf.SetSpcBefPts(mpf.spcBefPts);
+                pf.hasSpcBefPts = true;
+            } else if (mpf.spcBefPct >= 0) {
+                pf.spcBefPct = mpf.spcBefPct;
+            }
+        }
+        if (!pf.HasSpcAft() && mpf.HasSpcAft()) {
+            if (mpf.hasSpcAftPts || mpf.spcAftPts != 0) {
+                pf.SetSpcAftPts(mpf.spcAftPts);
+                pf.hasSpcAftPts = true;
+            } else if (mpf.spcAftPct >= 0) {
+                pf.spcAftPct = mpf.spcAftPct;
+            }
+        }
+        if (allowBullet && pf.bulletKind == 0 && mpf.bulletKind > 0) {
+            pf.bulletKind = mpf.bulletKind;
+            pf.bulletChar = mpf.bulletChar;
+            pf.bulletAutoType = mpf.bulletAutoType;
+            pf.bulletStartAt = mpf.bulletStartAt;
+        }
+    }
+
+    private static void ApplyStyleLevelToRun(PptRunFormat rf, PptTxStyleLevel lv) {
+        if (rf == null || lv == null) { return; }
+        PptRunFormat mrf = lv.runFormat;
+        if (mrf == null) { return; }
+        if (rf.sz == 0 && mrf.sz > 0) { rf.sz = mrf.sz; }
+        if (rf.bold == PptTriState.Inherit && mrf.bold != PptTriState.Inherit) { rf.bold = mrf.bold; }
+        if (rf.italic == PptTriState.Inherit && mrf.italic != PptTriState.Inherit) { rf.italic = mrf.italic; }
+        if (rf.color.IsNone() && rf.resolvedColor.IsNone()) {
+            if (!mrf.color.IsNone()) { rf.color = mrf.color; }
+            else if (!mrf.resolvedColor.IsNone()) { rf.resolvedColor = mrf.resolvedColor; }
+        }
+        if (rf.fontName.Length == 0 && mrf.fontName.Length > 0) { rf.fontName = mrf.fontName; }
+        if (rf.eastAsia.Length == 0 && mrf.eastAsia.Length > 0) { rf.eastAsia = mrf.eastAsia; }
+        if (rf.underline.Length == 0 && mrf.underline.Length > 0) { rf.underline = mrf.underline; }
+        if (rf.strike.Length == 0 && mrf.strike.Length > 0) { rf.strike = mrf.strike; }
+    }
+
+    // 渲染专用有效文本体：在 EffectiveTextBody 基础上按
+    // 形状 lstStyle → 布局占位符 lstStyle → 母版占位符 lstStyle → 母版 p:txStyles（title/body/other）
+    // 级联补齐缺省字号/粗斜体/主题色/字体/对齐/缩进/段距/项目符号。原始模型不被就地修改，透传写回零污染。
     public static PptTextBody ResolveEffectiveTextBody(Presentation pres, Slide slide, PptShape sp) {
         PptTextBody raw = PptInherit.EffectiveTextBody(pres, slide, sp);
         if (raw == null || pres == null || raw.paras == null || raw.paras.Count == 0) { return raw; }
         PptSlideLayout lay = slide != null ? PptInherit.FindLayoutOfSlide(pres, slide) : null;
         PptSlideMaster mst = lay != null ? PptInherit.FindMasterOfLayout(pres, lay)
             : (pres.masters.Count > 0 ? pres.masters[0] : null);
-        if (mst == null || mst.txStyles == null || !mst.txStyles.hasAny) { return raw; }
 
+        PptShape layPh = null;
+        PptShape mstPh = null;
         string phType = "";
         if (sp.ph != null) {
+            if (lay != null) {
+                layPh = PptInherit.FindPh(lay.shapes, sp.ph.type, sp.ph.idx);
+            }
             if (sp.ph.type != null && sp.ph.type.Length > 0) {
                 phType = sp.ph.type;
-            } else if (lay != null) {
-                PptShape lp = PptInherit.FindPh(lay.shapes, sp.ph.type, sp.ph.idx);
-                if (lp != null && lp.ph != null && lp.ph.type != null) { phType = lp.ph.type; }
+            } else if (layPh != null && layPh.ph != null && layPh.ph.type != null) {
+                phType = layPh.ph.type;
+            }
+            if (mst != null) {
+                mstPh = PptInherit.FindPh(mst.shapes, phType, sp.ph.idx);
             }
         }
 
+        bool hasMstTxStyles = mst != null && mst.txStyles != null && mst.txStyles.hasAny;
+        PptTextBody layTb = layPh != null ? layPh.txBody : null;
+        PptTextBody mstPhTb = mstPh != null ? mstPh.txBody : null;
+        bool hasShapeLst = raw.lstLevels != null;
+        bool hasLayLst = layTb != null && layTb.lstLevels != null;
+        bool hasMstPhLst = mstPhTb != null && mstPhTb.lstLevels != null;
+        if (!hasMstTxStyles && !hasShapeLst && !hasLayLst && !hasMstPhLst) { return raw; }
+
         PptTextBody res = new PptTextBody();
         res.anchor = raw.anchor;
+        res.lIns = raw.lIns;
+        res.tIns = raw.tIns;
+        res.rIns = raw.rIns;
+        res.bIns = raw.bIns;
+        res.wrap = raw.wrap;
+        res.autofitKind = raw.autofitKind;
+        res.fontScale = raw.fontScale;
+        res.lnSpcReduction = raw.lnSpcReduction;
+        res.lstLevels = raw.lstLevels;
         res.bodyPrAttrs = raw.bodyPrAttrs;
         res.bodyPrXml = raw.bodyPrXml;
         res.lstStyleXml = raw.lstStyleXml;
+        bool isPh = sp.ph != null;
         for (int pi = 0; pi < raw.paras.Count; pi = pi + 1) {
             PptParagraph spPara = raw.paras[pi];
             PptParagraph np = new PptParagraph();
             PptParaFormat pf = spPara.paraFormat.Clone();
-            PptTxStyleLevel lv = mst.txStyles.LevelFor(phType, pf.lvl);
-            if (lv != null) {
-                PptParaFormat mpf = lv.paraFormat;
-                if (pf.algn.Length == 0 && mpf.algn.Length > 0) { pf.algn = mpf.algn; }
-                if (!pf.hasMarL && mpf.hasMarL) { pf.marL = mpf.marL; pf.hasMarL = true; }
-                if (!pf.hasIndent && mpf.hasIndent) { pf.indent = mpf.indent; pf.hasIndent = true; }
-                if (pf.lnSpcPct == 0 && pf.lnSpcPts == 0) {
-                    if (mpf.lnSpcPct > 0) { pf.lnSpcPct = mpf.lnSpcPct; }
-                    else if (mpf.lnSpcPts > 0) { pf.lnSpcPts = mpf.lnSpcPts; }
-                }
-                if (pf.bulletKind == 0 && mpf.bulletKind > 0 && sp.ph != null) {
-                    pf.bulletKind = mpf.bulletKind;
-                    pf.bulletChar = mpf.bulletChar;
-                    pf.bulletAutoType = mpf.bulletAutoType;
-                    pf.bulletStartAt = mpf.bulletStartAt;
-                }
-            }
+            int lvl = pf.lvl;
+            PptTxStyleLevel lvShape = hasShapeLst ? raw.LstLevelAt(lvl) : null;
+            PptTxStyleLevel lvLay = hasLayLst ? layTb.LstLevelAt(lvl) : null;
+            PptTxStyleLevel lvMstPh = hasMstPhLst ? mstPhTb.LstLevelAt(lvl) : null;
+            PptTxStyleLevel lvMst = hasMstTxStyles ? mst.txStyles.LevelFor(phType, lvl) : null;
+
+            PptInherit.ApplyStyleLevelToPara(pf, lvShape, true);
+            PptInherit.ApplyStyleLevelToPara(pf, lvLay, isPh);
+            PptInherit.ApplyStyleLevelToPara(pf, lvMstPh, isPh);
+            PptInherit.ApplyStyleLevelToPara(pf, lvMst, isPh);
+
             np.paraFormat = pf;
             np.pPrAttrs = spPara.pPrAttrs;
             np.rawXml = spPara.rawXml;
@@ -218,20 +289,10 @@ public class PptInherit {
                 nr.isFld = sr.isFld;
                 nr.fldXml = sr.fldXml;
                 PptRunFormat rf = sr.runFormat.Clone();
-                if (lv != null) {
-                    PptRunFormat mrf = lv.runFormat;
-                    if (rf.sz == 0 && mrf.sz > 0) { rf.sz = mrf.sz; }
-                    if (rf.bold == PptTriState.Inherit && mrf.bold != PptTriState.Inherit) { rf.bold = mrf.bold; }
-                    if (rf.italic == PptTriState.Inherit && mrf.italic != PptTriState.Inherit) { rf.italic = mrf.italic; }
-                    if (rf.color.IsNone() && rf.resolvedColor.IsNone()) {
-                        if (!mrf.color.IsNone()) { rf.color = mrf.color; }
-                        else if (!mrf.resolvedColor.IsNone()) { rf.resolvedColor = mrf.resolvedColor; }
-                    }
-                    if (rf.fontName.Length == 0 && mrf.fontName.Length > 0) { rf.fontName = mrf.fontName; }
-                    if (rf.eastAsia.Length == 0 && mrf.eastAsia.Length > 0) { rf.eastAsia = mrf.eastAsia; }
-                    if (rf.underline.Length == 0 && mrf.underline.Length > 0) { rf.underline = mrf.underline; }
-                    if (rf.strike.Length == 0 && mrf.strike.Length > 0) { rf.strike = mrf.strike; }
-                }
+                PptInherit.ApplyStyleLevelToRun(rf, lvShape);
+                PptInherit.ApplyStyleLevelToRun(rf, lvLay);
+                PptInherit.ApplyStyleLevelToRun(rf, lvMstPh);
+                PptInherit.ApplyStyleLevelToRun(rf, lvMst);
                 nr.runFormat = rf;
                 np.runs.Add(nr);
             }
