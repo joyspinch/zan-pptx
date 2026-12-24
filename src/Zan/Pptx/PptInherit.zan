@@ -250,6 +250,9 @@ public class PptInherit {
         if (rf.symFont.Length == 0 && mrf.symFont.Length > 0) { rf.symFont = mrf.symFont; }
         if (rf.altLang.Length == 0 && mrf.altLang.Length > 0) { rf.altLang = mrf.altLang; }
         if (rf.noProof == PptTriState.Inherit && mrf.noProof != PptTriState.Inherit) { rf.noProof = mrf.noProof; }
+        if (rf.kumimoji == PptTriState.Inherit && mrf.kumimoji != PptTriState.Inherit) { rf.kumimoji = mrf.kumimoji; }
+        if (rf.normalizeH == PptTriState.Inherit && mrf.normalizeH != PptTriState.Inherit) { rf.normalizeH = mrf.normalizeH; }
+        if (rf.bookmark.Length == 0 && mrf.bookmark.Length > 0) { rf.bookmark = mrf.bookmark; }
         if (rf.kern == 0 && mrf.kern > 0) { rf.kern = mrf.kern; }
         if (rf.underline.Length == 0 && mrf.underline.Length > 0) { rf.underline = mrf.underline; }
         if (rf.strike.Length == 0 && mrf.strike.Length > 0) { rf.strike = mrf.strike; }
@@ -295,6 +298,9 @@ public class PptInherit {
         res.anchor = raw.anchor;
         res.anchorCtr = raw.anchorCtr;
         res.spcFirstLastPara = raw.spcFirstLastPara;
+        res.upright = raw.upright;
+        res.compatLnSpc = raw.compatLnSpc;
+        res.fromWordArt = raw.fromWordArt;
         res.lIns = raw.lIns;
         res.tIns = raw.tIns;
         res.rIns = raw.rIns;

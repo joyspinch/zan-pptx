@@ -49,6 +49,12 @@ public class PptRunFormat {
     public string cap;
     // 跳过拼写/语法检查（a:rPr/@noProof，三态）。
     public PptTriState noProof;
+    // 纵中横/组合文字（a:rPr/@kumimoji，三态）。
+    public PptTriState kumimoji;
+    // 归一化字符高度（a:rPr/@normalizeH，三态）。
+    public PptTriState normalizeH;
+    // 书签目标（a:rPr/@bmk；""=未设置）。
+    public string bookmark;
     // 下划线显式填充色（a:uFill/a:solidFill/a:srgbClr；None=未设置）。
     public Argb uColor;
     // 下划线解析后主题填充色（a:uFill/a:solidFill/a:schemeClr；None=未设置）。
@@ -81,6 +87,9 @@ public class PptRunFormat {
         this.kern = 0;
         this.cap = "";
         this.noProof = PptTriState.Inherit;
+        this.kumimoji = PptTriState.Inherit;
+        this.normalizeH = PptTriState.Inherit;
+        this.bookmark = "";
         this.uColor = Argb.None();
         this.resolvedUColor = Argb.None();
         this.outlineW = 0;
@@ -134,6 +143,9 @@ public class PptRunFormat {
         if (this.kern > 0) { return true; }
         if (this.cap.Length > 0) { return true; }
         if (this.noProof != PptTriState.Inherit) { return true; }
+        if (this.kumimoji != PptTriState.Inherit) { return true; }
+        if (this.normalizeH != PptTriState.Inherit) { return true; }
+        if (this.bookmark.Length > 0) { return true; }
         return false;
     }
 
@@ -160,6 +172,9 @@ public class PptRunFormat {
         r.kern = this.kern;
         r.cap = this.cap;
         r.noProof = this.noProof;
+        r.kumimoji = this.kumimoji;
+        r.normalizeH = this.normalizeH;
+        r.bookmark = this.bookmark;
         r.uColor = this.uColor;
         r.resolvedUColor = this.resolvedUColor;
         r.outlineW = this.outlineW;
@@ -267,6 +282,21 @@ public class PptRunFormat {
 
     public PptRunFormat SetSymFont(string name) {
         this.symFont = name == null ? "" : name;
+        return this;
+    }
+
+    public PptRunFormat SetKumimoji(bool on) {
+        this.kumimoji = on ? PptTriState.On : PptTriState.Off;
+        return this;
+    }
+
+    public PptRunFormat SetNormalizeH(bool on) {
+        this.normalizeH = on ? PptTriState.On : PptTriState.Off;
+        return this;
+    }
+
+    public PptRunFormat SetBookmark(string bmk) {
+        this.bookmark = bmk == null ? "" : bmk;
         return this;
     }
 }

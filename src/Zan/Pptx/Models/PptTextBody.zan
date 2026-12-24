@@ -8,6 +8,12 @@ public class PptTextBody {
     public bool anchorCtr;
     // 首末段应用段前/段后距（a:bodyPr spcFirstLastPara 属性；false=未设置）。
     public bool spcFirstLastPara;
+    // 保持文本直立不随形状/文本体旋转（a:bodyPr upright 属性；false=未设置）。
+    public bool upright;
+    // 兼容旧版行距计算（a:bodyPr compatLnSpc 属性；false=未设置）。
+    public bool compatLnSpc;
+    // 来源于艺术字（a:bodyPr fromWordArt 属性；false=未设置）。
+    public bool fromWordArt;
     // 文本内边距（a:bodyPr lIns/tIns/rIns/bIns，EMU；-1=未设置，OOXML 默认左右 91440、上下 45720）。
     public int lIns;
     public int tIns;
@@ -46,6 +52,9 @@ public class PptTextBody {
         this.anchor = "";
         this.anchorCtr = false;
         this.spcFirstLastPara = false;
+        this.upright = false;
+        this.compatLnSpc = false;
+        this.fromWordArt = false;
         this.lIns = -1;
         this.tIns = -1;
         this.rIns = -1;

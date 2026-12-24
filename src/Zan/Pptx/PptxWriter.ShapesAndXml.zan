@@ -257,6 +257,15 @@ public partial class PptxWriter {
         if (tb.spcFirstLastPara) {
             sb.Append(" spcFirstLastPara=\"1\"");
         }
+        if (tb.upright) {
+            sb.Append(" upright=\"1\"");
+        }
+        if (tb.compatLnSpc) {
+            sb.Append(" compatLnSpc=\"1\"");
+        }
+        if (tb.fromWordArt) {
+            sb.Append(" fromWordArt=\"1\"");
+        }
         if (tb.numCol > 0) {
             sb.Append(" numCol=\"");
             sb.Append(tb.numCol);
@@ -570,6 +579,17 @@ public partial class PptxWriter {
         }
         if (f.noProof != PptTriState.Inherit) {
             sb.Append(f.noProof == PptTriState.On ? " noProof=\"1\"" : " noProof=\"0\"");
+        }
+        if (f.kumimoji != PptTriState.Inherit) {
+            sb.Append(f.kumimoji == PptTriState.On ? " kumimoji=\"1\"" : " kumimoji=\"0\"");
+        }
+        if (f.normalizeH != PptTriState.Inherit) {
+            sb.Append(f.normalizeH == PptTriState.On ? " normalizeH=\"1\"" : " normalizeH=\"0\"");
+        }
+        if (f.bookmark.Length > 0) {
+            sb.Append(" bmk=\"");
+            PptxWriter.AppendEscAttr(sb, f.bookmark);
+            sb.Append("\"");
         }
         string attrs = "";
         string lnXml = "";

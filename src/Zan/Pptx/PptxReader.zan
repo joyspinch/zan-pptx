@@ -1266,6 +1266,12 @@ public partial class PptxReader {
                 if (acS == "1" || acS == "true") { tb.anchorCtr = true; }
                 string sfS = n.AttrOr("spcFirstLastPara", "");
                 if (sfS == "1" || sfS == "true") { tb.spcFirstLastPara = true; }
+                string upS = n.AttrOr("upright", "");
+                if (upS == "1" || upS == "true") { tb.upright = true; }
+                string clS = n.AttrOr("compatLnSpc", "");
+                if (clS == "1" || clS == "true") { tb.compatLnSpc = true; }
+                string fwS = n.AttrOr("fromWordArt", "");
+                if (fwS == "1" || fwS == "true") { tb.fromWordArt = true; }
                 tb.wrap = n.AttrOr("wrap", "");
                 tb.vert = n.AttrOr("vert", "");
                 int iv = 0;
@@ -1566,6 +1572,12 @@ public partial class PptxReader {
         if (cap != null && cap.Length > 0) { f.cap = cap; }
         string npS = el.AttrOr("noProof", "");
         if (npS != null && npS.Length > 0) { f.noProof = PptxXml.TriOf(npS); }
+        string kmS = el.AttrOr("kumimoji", "");
+        if (kmS != null && kmS.Length > 0) { f.kumimoji = PptxXml.TriOf(kmS); }
+        string nhS = el.AttrOr("normalizeH", "");
+        if (nhS != null && nhS.Length > 0) { f.normalizeH = PptxXml.TriOf(nhS); }
+        string bmkS = el.AttrOr("bmk", "");
+        if (bmkS != null && bmkS.Length > 0) { f.bookmark = bmkS; }
         if (owner != null) { owner.rPrAttrs = PptxReader.AttrExtras(el, PptxReader.RunModeled); }
         List<XmlNode> kids = el.children;
         StringBuilder lnSb = null;
@@ -1730,10 +1742,10 @@ public partial class PptxReader {
     }
 
     // 建模占用的属性名（其余属性进原文留存串）。
-    private static string[] BodyPrModeled = new string[] { "anchor", "anchorCtr", "spcFirstLastPara", "wrap", "vert", "lIns", "tIns", "rIns", "bIns", "numCol", "spcCol", "rot" };
+    private static string[] BodyPrModeled = new string[] { "anchor", "anchorCtr", "spcFirstLastPara", "upright", "compatLnSpc", "fromWordArt", "wrap", "vert", "lIns", "tIns", "rIns", "bIns", "numCol", "spcCol", "rot" };
     private static string[] BodyPrAutofitNames = new string[] { "noAutofit", "normAutofit", "spAutoFit" };
     private static string[] ParaModeled = new string[] { "algn", "marL", "marR", "indent", "lvl", "defTabSz", "fontAlgn", "rtl", "eaLnBrk", "latinLnBrk", "hangingPunct" };
-    private static string[] RunModeled = new string[] { "lang", "altLang", "sz", "b", "i", "u", "strike", "baseline", "spc", "kern", "cap", "noProof" };
+    private static string[] RunModeled = new string[] { "lang", "altLang", "sz", "b", "i", "u", "strike", "baseline", "spc", "kern", "cap", "noProof", "kumimoji", "normalizeH", "bmk" };
     private static string[] CNvPrModeled = new string[] { "id", "name" };
     private static string[] CNvSpPrModeled = new string[] { "txBox" };
     private static string[] PhModeled = new string[] { "type", "idx" };
