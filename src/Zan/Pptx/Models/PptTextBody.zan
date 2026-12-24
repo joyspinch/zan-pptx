@@ -4,6 +4,10 @@ namespace Zan.Pptx;
 public class PptTextBody {
     // 垂直对齐（a:bodyPr anchor 属性原文："t"/"ctr"/"b"/"just"/"dist"；""=未设置）。
     public string anchor;
+    // 文本块整体水平居中（a:bodyPr anchorCtr 属性；false=未设置）。
+    public bool anchorCtr;
+    // 首末段应用段前/段后距（a:bodyPr spcFirstLastPara 属性；false=未设置）。
+    public bool spcFirstLastPara;
     // 文本内边距（a:bodyPr lIns/tIns/rIns/bIns，EMU；-1=未设置，OOXML 默认左右 91440、上下 45720）。
     public int lIns;
     public int tIns;
@@ -40,6 +44,8 @@ public class PptTextBody {
 
     public PptTextBody() {
         this.anchor = "";
+        this.anchorCtr = false;
+        this.spcFirstLastPara = false;
         this.lIns = -1;
         this.tIns = -1;
         this.rIns = -1;

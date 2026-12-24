@@ -11,6 +11,8 @@ namespace Zan.Pptx;
 public class PptRunFormat {
     // 语言标记（xml:lang，原文如 "en-US"/"zh-CN"；""=未设置）。
     public string lang;
+    // 备用语言标记（a:rPr/@altLang；""=未设置）。
+    public string altLang;
     // 粗体（三态）。
     public PptTriState bold;
     // 斜体（三态）。
@@ -31,6 +33,8 @@ public class PptRunFormat {
     public string eastAsia;
     // 复杂文字字体（a:cs typeface；""=未设置）。
     public string csFont;
+    // 符号字体（a:sym typeface；""=未设置）。
+    public string symFont;
     // 下划线（u 属性原文："none"=显式无/"sng"单线/"dbl"双线…；""=未设置）。
     public string underline;
     // 删除线（strike 属性原文："noStrike"/"sngStrike"/"dblStrike"；""=未设置）。
@@ -43,6 +47,8 @@ public class PptRunFormat {
     public int kern;
     // 大小写变换（cap 属性原文："none"/"small"/"all"；""=未设置）。
     public string cap;
+    // 跳过拼写/语法检查（a:rPr/@noProof，三态）。
+    public PptTriState noProof;
     // 下划线显式填充色（a:uFill/a:solidFill/a:srgbClr；None=未设置）。
     public Argb uColor;
     // 下划线解析后主题填充色（a:uFill/a:solidFill/a:schemeClr；None=未设置）。
@@ -56,6 +62,7 @@ public class PptRunFormat {
 
     public PptRunFormat() {
         this.lang = "";
+        this.altLang = "";
         this.bold = PptTriState.Inherit;
         this.italic = PptTriState.Inherit;
         this.sz = 0;
@@ -66,12 +73,14 @@ public class PptRunFormat {
         this.fontName = "";
         this.eastAsia = "";
         this.csFont = "";
+        this.symFont = "";
         this.underline = "";
         this.strike = "";
         this.baseline = 0;
         this.spc = 0;
         this.kern = 0;
         this.cap = "";
+        this.noProof = PptTriState.Inherit;
         this.uColor = Argb.None();
         this.resolvedUColor = Argb.None();
         this.outlineW = 0;
@@ -106,6 +115,7 @@ public class PptRunFormat {
     // 是否有任何已设字段（全空 = 不写 a:rPr）。
     public bool HasAny() {
         if (this.lang.Length > 0) { return true; }
+        if (this.altLang.Length > 0) { return true; }
         if (this.bold != PptTriState.Inherit) { return true; }
         if (this.italic != PptTriState.Inherit) { return true; }
         if (this.sz != 0) { return true; }
@@ -116,12 +126,14 @@ public class PptRunFormat {
         if (this.fontName.Length > 0) { return true; }
         if (this.eastAsia.Length > 0) { return true; }
         if (this.csFont.Length > 0) { return true; }
+        if (this.symFont.Length > 0) { return true; }
         if (this.underline.Length > 0) { return true; }
         if (this.strike.Length > 0) { return true; }
         if (this.baseline != 0) { return true; }
         if (this.spc != 0) { return true; }
         if (this.kern > 0) { return true; }
         if (this.cap.Length > 0) { return true; }
+        if (this.noProof != PptTriState.Inherit) { return true; }
         return false;
     }
 
@@ -129,6 +141,7 @@ public class PptRunFormat {
     public PptRunFormat Clone() {
         PptRunFormat r = new PptRunFormat();
         r.lang = this.lang;
+        r.altLang = this.altLang;
         r.bold = this.bold;
         r.italic = this.italic;
         r.sz = this.sz;
@@ -139,12 +152,14 @@ public class PptRunFormat {
         r.fontName = this.fontName;
         r.eastAsia = this.eastAsia;
         r.csFont = this.csFont;
+        r.symFont = this.symFont;
         r.underline = this.underline;
         r.strike = this.strike;
         r.baseline = this.baseline;
         r.spc = this.spc;
         r.kern = this.kern;
         r.cap = this.cap;
+        r.noProof = this.noProof;
         r.uColor = this.uColor;
         r.resolvedUColor = this.resolvedUColor;
         r.outlineW = this.outlineW;
@@ -237,6 +252,21 @@ public class PptRunFormat {
     public PptRunFormat SetOutline(int widthEmu, Argb c) {
         this.outlineW = widthEmu;
         this.outlineColor = c;
+        return this;
+    }
+
+    public PptRunFormat SetAltLang(string v) {
+        this.altLang = v == null ? "" : v;
+        return this;
+    }
+
+    public PptRunFormat SetNoProof(bool on) {
+        this.noProof = on ? PptTriState.On : PptTriState.Off;
+        return this;
+    }
+
+    public PptRunFormat SetSymFont(string name) {
+        this.symFont = name == null ? "" : name;
         return this;
     }
 }

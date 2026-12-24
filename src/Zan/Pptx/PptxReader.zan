@@ -1262,6 +1262,10 @@ public partial class PptxReader {
             string ln = n.LocalName();
             if (ln == "bodyPr") {
                 tb.anchor = n.AttrOr("anchor", "");
+                string acS = n.AttrOr("anchorCtr", "");
+                if (acS == "1" || acS == "true") { tb.anchorCtr = true; }
+                string sfS = n.AttrOr("spcFirstLastPara", "");
+                if (sfS == "1" || sfS == "true") { tb.spcFirstLastPara = true; }
                 tb.wrap = n.AttrOr("wrap", "");
                 tb.vert = n.AttrOr("vert", "");
                 int iv = 0;
@@ -1539,6 +1543,8 @@ public partial class PptxReader {
     public void ParseRunFormat(XmlNode el, PptRunFormat f, PptRun owner) {
         string lang = el.AttrOr("lang", "");
         if (lang.Length > 0) { f.lang = lang; }
+        string altLang = el.AttrOr("altLang", "");
+        if (altLang.Length > 0) { f.altLang = altLang; }
         f.sz = 0;
         int v = 0;
         if (PptxXml.TryParseInt(el.AttrOr("sz", ""), out v)) { f.sz = v; }
@@ -1558,6 +1564,8 @@ public partial class PptxReader {
         if (PptxXml.TryParseInt(el.AttrOr("kern", ""), out kv) && kv > 0) { f.kern = kv; }
         string cap = el.AttrOr("cap", "");
         if (cap != null && cap.Length > 0) { f.cap = cap; }
+        string npS = el.AttrOr("noProof", "");
+        if (npS != null && npS.Length > 0) { f.noProof = PptxXml.TriOf(npS); }
         if (owner != null) { owner.rPrAttrs = PptxReader.AttrExtras(el, PptxReader.RunModeled); }
         List<XmlNode> kids = el.children;
         StringBuilder lnSb = null;
@@ -1607,6 +1615,8 @@ public partial class PptxReader {
                 f.eastAsia = n.AttrOr("typeface", "");
             } else if (ln == "cs") {
                 f.csFont = n.AttrOr("typeface", "");
+            } else if (ln == "sym") {
+                f.symFont = n.AttrOr("typeface", "");
             } else if (ln == "ln") {
                 // 文本轮廓（a:rPr/a:ln）：简单 w + srgbClr 建模，复杂属性/修饰原文透传。
                 int lw = 0;
@@ -1720,10 +1730,10 @@ public partial class PptxReader {
     }
 
     // 建模占用的属性名（其余属性进原文留存串）。
-    private static string[] BodyPrModeled = new string[] { "anchor", "wrap", "vert", "lIns", "tIns", "rIns", "bIns", "numCol", "spcCol", "rot" };
+    private static string[] BodyPrModeled = new string[] { "anchor", "anchorCtr", "spcFirstLastPara", "wrap", "vert", "lIns", "tIns", "rIns", "bIns", "numCol", "spcCol", "rot" };
     private static string[] BodyPrAutofitNames = new string[] { "noAutofit", "normAutofit", "spAutoFit" };
     private static string[] ParaModeled = new string[] { "algn", "marL", "marR", "indent", "lvl", "defTabSz", "fontAlgn", "rtl", "eaLnBrk", "latinLnBrk", "hangingPunct" };
-    private static string[] RunModeled = new string[] { "lang", "sz", "b", "i", "u", "strike", "baseline", "spc", "kern", "cap" };
+    private static string[] RunModeled = new string[] { "lang", "altLang", "sz", "b", "i", "u", "strike", "baseline", "spc", "kern", "cap", "noProof" };
     private static string[] CNvPrModeled = new string[] { "id", "name" };
     private static string[] CNvSpPrModeled = new string[] { "txBox" };
     private static string[] PhModeled = new string[] { "type", "idx" };

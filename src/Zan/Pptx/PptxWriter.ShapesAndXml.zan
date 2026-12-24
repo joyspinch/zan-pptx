@@ -251,6 +251,12 @@ public partial class PptxWriter {
             PptxWriter.AppendEscAttr(sb, tb.anchor);
             sb.Append("\"");
         }
+        if (tb.anchorCtr) {
+            sb.Append(" anchorCtr=\"1\"");
+        }
+        if (tb.spcFirstLastPara) {
+            sb.Append(" spcFirstLastPara=\"1\"");
+        }
         if (tb.numCol > 0) {
             sb.Append(" numCol=\"");
             sb.Append(tb.numCol);
@@ -532,6 +538,11 @@ public partial class PptxWriter {
             PptxWriter.AppendEscAttr(sb, f.lang);
             sb.Append("\"");
         }
+        if (f.altLang != null && f.altLang.Length > 0) {
+            sb.Append(" altLang=\"");
+            PptxWriter.AppendEscAttr(sb, f.altLang);
+            sb.Append("\"");
+        }
         if (f.sz != 0) { sb.Append(" sz=\"").Append(f.sz).Append("\""); }
         if (f.bold != PptTriState.Inherit) { sb.Append(f.bold == PptTriState.On ? " b=\"1\"" : " b=\"0\""); }
         if (f.italic != PptTriState.Inherit) { sb.Append(f.italic == PptTriState.On ? " i=\"1\"" : " i=\"0\""); }
@@ -557,6 +568,9 @@ public partial class PptxWriter {
             PptxWriter.AppendEscAttr(sb, f.cap);
             sb.Append("\"");
         }
+        if (f.noProof != PptTriState.Inherit) {
+            sb.Append(f.noProof == PptTriState.On ? " noProof=\"1\"" : " noProof=\"0\"");
+        }
         string attrs = "";
         string lnXml = "";
         string midXml = "";
@@ -576,7 +590,7 @@ public partial class PptxWriter {
         if (attrs.Length > 0) { sb.Append(attrs); }
         bool hasOutline = f.outlineW > 0 || !f.outlineColor.IsNone();
         bool anyChild = lnXml.Length > 0 || hasOutline || midXml.Length > 0 || afterXml.Length > 0 ||
-            !f.color.IsNone() || !f.highlight.IsNone() || !f.uColor.IsNone() || f.fontName.Length > 0 || f.eastAsia.Length > 0 || f.csFont.Length > 0;
+            !f.color.IsNone() || !f.highlight.IsNone() || !f.uColor.IsNone() || f.fontName.Length > 0 || f.eastAsia.Length > 0 || f.csFont.Length > 0 || (f.symFont != null && f.symFont.Length > 0);
         if (!anyChild) {
             sb.Append("/>");
             return;
@@ -636,6 +650,11 @@ public partial class PptxWriter {
         if (f.csFont.Length > 0) {
             sb.Append("<a:cs typeface=\"");
             PptxWriter.AppendEscAttr(sb, f.csFont);
+            sb.Append("\"/>");
+        }
+        if (f.symFont != null && f.symFont.Length > 0) {
+            sb.Append("<a:sym typeface=\"");
+            PptxWriter.AppendEscAttr(sb, f.symFont);
             sb.Append("\"/>");
         }
         if (afterXml.Length > 0) { sb.Append(afterXml); }
