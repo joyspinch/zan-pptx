@@ -1,0 +1,23 @@
+using System;
+using System.Collections.Generic;
+using Zan.IO.Compression;
+using System.Text;
+using Zan.Xml;
+using Zan.Office.Core;
+namespace Zan.Pptx;
+
+public class PptRel {
+    public string id;      // 关系 id（rIdN；写侧透传路径沿用原号）
+    public string type;    // 类型末段（officeDocument/2006/relationships/slide → slide）
+    public string target;  // 原文 target（去前导 /；可能含 "../"）
+    public string resolved;// 归一后的包内路径（相对关系按拥有者目录解析）
+    public string mode;    // TargetMode（外部关系为 "External"，否则 ""）
+
+    public PptRel(string id, string type, string target, string resolved, string mode) {
+        this.id = id;
+        this.type = type;
+        this.target = target;
+        this.resolved = resolved;
+        this.mode = mode;
+    }
+}
