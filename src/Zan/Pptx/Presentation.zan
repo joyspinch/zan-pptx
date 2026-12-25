@@ -20,6 +20,13 @@ public class Presentation {
     public int notesH;
     // 起始幻灯片编号（p:presentation firstSlideNum；默认 1，范围 0..9999）。
     public int firstSlideNum;
+    // 幻灯片页脚配置（P2.16：日期与时间 / 页脚文本 / 幻灯片编号 / 标题幻灯片中不显示）。
+    public bool showDateTime;
+    public string dateTimeText;
+    public bool showFooter;
+    public string footerText;
+    public bool showSlideNumber;
+    public bool hideFooterOnTitleSlide;
     // 有序幻灯片（sldIdLst 顺序）。
     public List<Slide> slides;
     // 母版表（读侧收集全部；写侧 v1 只写第一个——多母版警告丢弃，见 API）。
@@ -42,6 +49,12 @@ public class Presentation {
         this.notesW = 6858000;
         this.notesH = 9144000;
         this.firstSlideNum = 1;
+        this.showDateTime = false;
+        this.dateTimeText = "";
+        this.showFooter = false;
+        this.footerText = "";
+        this.showSlideNumber = false;
+        this.hideFooterOnTitleSlide = false;
         this.slides = new List<Slide>();
         this.masters = new List<PptSlideMaster>();
         this.layouts = new List<PptSlideLayout>();
@@ -111,6 +124,49 @@ public class Presentation {
         int start = (this.firstSlideNum >= 0 && this.firstSlideNum <= 9999) ? this.firstSlideNum : 1;
         int idx = zeroBasedIndex >= 0 ? zeroBasedIndex : 0;
         return start + idx;
+    }
+
+    public bool HasAnySlideFooter() {
+        if (this.showSlideNumber) { return true; }
+        if (this.showFooter && this.footerText != null && this.footerText.Length > 0) { return true; }
+        if (this.showDateTime && this.dateTimeText != null && this.dateTimeText.Length > 0) { return true; }
+        return false;
+    }
+
+    public bool HasHeaderFooterConfig() {
+        return this.showDateTime || this.showFooter || this.showSlideNumber || this.hideFooterOnTitleSlide
+            || (this.dateTimeText != null && this.dateTimeText.Length > 0)
+            || (this.footerText != null && this.footerText.Length > 0);
+    }
+
+    public bool IsTitleSlideAt(int zeroBasedIndex) {
+        if (zeroBasedIndex < 0 || zeroBasedIndex >= this.slides.Count) { return false; }
+        if (zeroBasedIndex == 0) { return true; }
+        Slide s = this.slides[zeroBasedIndex];
+        if (s != null && s.layoutId >= 0) {
+            PptSlideLayout lay = this.FindLayout(s.layoutId);
+            if (lay != null && lay.name != null) {
+                string low = lay.name.ToLower();
+                if (low == "title slide" || low == "title" || low == "标题幻灯片") { return true; }
+            }
+        }
+        return false;
+    }
+
+    public bool ShouldShowFooterOnSlide(int zeroBasedIndex) {
+        if (!this.HasAnySlideFooter()) { return false; }
+        if (zeroBasedIndex < 0 || zeroBasedIndex >= this.slides.Count) { return false; }
+        if (this.hideFooterOnTitleSlide && this.IsTitleSlideAt(zeroBasedIndex)) { return false; }
+        return true;
+    }
+
+    public static bool SlideHasPlaceholderType(Slide slide, string phType) {
+        if (slide == null || slide.shapes == null || phType == null || phType.Length == 0) { return false; }
+        for (int i = 0; i < slide.shapes.Count; i = i + 1) {
+            PptShape sp = slide.shapes[i];
+            if (sp != null && sp.ph != null && sp.ph.type == phType) { return true; }
+        }
+        return false;
     }
 
     public static Presentation LoadBytes(byte[] data, out string error) {

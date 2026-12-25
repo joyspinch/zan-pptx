@@ -965,6 +965,55 @@ public partial class PptxWriter {
         return "";
     }
 
+    private static string HeaderFooterExtXml(Presentation pres) {
+        if (pres == null || !pres.HasHeaderFooterConfig()) { return ""; }
+        StringBuilder sb = new StringBuilder();
+        sb.Append("<p:ext uri=\"{ZAN-OFFICE-HF-V1}\"><p:hf dt=\"");
+        sb.Append(pres.showDateTime ? "1" : "0");
+        sb.Append("\" ftr=\"");
+        sb.Append(pres.showFooter ? "1" : "0");
+        sb.Append("\" sldNum=\"");
+        sb.Append(pres.showSlideNumber ? "1" : "0");
+        sb.Append("\" hideTitle=\"");
+        sb.Append(pres.hideFooterOnTitleSlide ? "1" : "0");
+        if (pres.dateTimeText != null && pres.dateTimeText.Length > 0) {
+            sb.Append("\" dtText=\"");
+            sb.Append(PptxWriter.EscAttrV(pres.dateTimeText));
+        }
+        if (pres.footerText != null && pres.footerText.Length > 0) {
+            sb.Append("\" ftrText=\"");
+            sb.Append(PptxWriter.EscAttrV(pres.footerText));
+        }
+        sb.Append("\"/></p:ext>");
+        return sb.ToString();
+    }
+
+    private static string MergeHeaderFooterExt(string tail, string extXml) {
+        string t = tail == null ? "" : tail;
+        string marker = "uri=\"{ZAN-OFFICE-HF-V1}\"";
+        int mIdx = t.IndexOf(marker);
+        if (mIdx >= 0) {
+            int sIdx = t.LastIndexOf("<", mIdx);
+            int eIdx = t.IndexOf("</p:ext>", mIdx);
+            int endLen = 8;
+            if (eIdx < 0) {
+                eIdx = t.IndexOf("</ext>", mIdx);
+                endLen = 6;
+            }
+            if (sIdx >= 0 && eIdx > sIdx) {
+                t = t.Substring(0, sIdx) + t.Substring(eIdx + endLen);
+            }
+            t = t.Replace("<p:extLst></p:extLst>", "");
+            t = t.Replace("<extLst></extLst>", "");
+        }
+        if (extXml == null || extXml.Length == 0) { return t; }
+        int closeIdx = t.LastIndexOf("</p:extLst>");
+        if (closeIdx >= 0) {
+            return t.Substring(0, closeIdx) + extXml + t.Substring(closeIdx);
+        }
+        return t + "<p:extLst>" + extXml + "</p:extLst>";
+    }
+
     private string PresentationXmlWithPackage(Presentation pres, List<PptRelNeed> presNeeds) {
         PptRawBuckets raw = this.package.presRaw;
         StringBuilder sb = new StringBuilder();
@@ -1024,7 +1073,7 @@ public partial class PptxWriter {
         sb.Append("<p:sldSz cx=\"" + pres.slideW.ToString() + "\" cy=\"" + pres.slideH.ToString() + "\"/>");
         sb.Append(raw.At(3));
         sb.Append("<p:notesSz cx=\"" + pres.notesW.ToString() + "\" cy=\"" + pres.notesH.ToString() + "\"/>");
-        sb.Append(raw.At(4));
+        sb.Append(PptxWriter.MergeHeaderFooterExt(raw.At(4), PptxWriter.HeaderFooterExtXml(pres)));
         sb.Append("</p:presentation>");
         return sb.ToString();
     }
@@ -1283,6 +1332,12 @@ public partial class PptxWriter {
         sb.Append("</p:sldIdLst>");
         sb.Append("<p:sldSz cx=\"" + pres.slideW.ToString() + "\" cy=\"" + pres.slideH.ToString() + "\"/>");
         sb.Append("<p:notesSz cx=\"" + pres.notesW.ToString() + "\" cy=\"" + pres.notesH.ToString() + "\"/>");
+        string hfExt = PptxWriter.HeaderFooterExtXml(pres);
+        if (hfExt.Length > 0) {
+            sb.Append("<p:extLst>");
+            sb.Append(hfExt);
+            sb.Append("</p:extLst>");
+        }
         sb.Append("</p:presentation>");
         return sb.ToString();
     }

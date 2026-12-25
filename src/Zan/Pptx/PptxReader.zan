@@ -429,6 +429,21 @@ public partial class PptxReader {
                 int v2 = 0;
                 if (PptxXml.TryParseInt(n.AttrOr("cx", ""), out v2) && v2 > 0) { pres.notesW = v2; }
                 if (PptxXml.TryParseInt(n.AttrOr("cy", ""), out v2) && v2 > 0) { pres.notesH = v2; }
+            } else if (ln == "extLst") {
+                List<XmlNode> exts = n.ElementChildren();
+                for (int ei = 0; ei < exts.Count; ei = ei + 1) {
+                    XmlNode ext = exts[ei];
+                    if (ext.LocalName() != "ext") { continue; }
+                    if (ext.AttrOr("uri", "") != "{ZAN-OFFICE-HF-V1}") { continue; }
+                    XmlNode hf = ext.Element("hf");
+                    if (hf == null) { continue; }
+                    pres.showDateTime = hf.AttrOr("dt", "0") == "1";
+                    pres.showFooter = hf.AttrOr("ftr", "0") == "1";
+                    pres.showSlideNumber = hf.AttrOr("sldNum", "0") == "1";
+                    pres.hideFooterOnTitleSlide = hf.AttrOr("hideTitle", "0") == "1";
+                    pres.dateTimeText = hf.AttrOr("dtText", "");
+                    pres.footerText = hf.AttrOr("ftrText", "");
+                }
             }
             // sldMasterIdLst/sldIdLst 在 ParseMasters/ParseSlides 里按各自关系解。
         }
