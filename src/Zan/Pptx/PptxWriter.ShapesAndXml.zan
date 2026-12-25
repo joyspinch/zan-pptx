@@ -1087,6 +1087,37 @@ public partial class PptxWriter {
         return ex + " show=\"0\"";
     }
 
+    private static bool HasBgTag(string raw) {
+        if (raw == null || raw.Length == 0) { return false; }
+        return raw.IndexOf("<p:bg>") >= 0 || raw.IndexOf("<p:bg ") >= 0 || raw.IndexOf("<p:bg/") >= 0;
+    }
+
+    private static string StripBgTag(string raw) {
+        if (raw == null || raw.Length == 0) { return ""; }
+        string cur = raw;
+        while (true) {
+            int start = cur.IndexOf("<p:bg>");
+            int s2 = cur.IndexOf("<p:bg ");
+            int s3 = cur.IndexOf("<p:bg/");
+            if (s2 >= 0 && (start < 0 || s2 < start)) { start = s2; }
+            if (s3 >= 0 && (start < 0 || s3 < start)) { start = s3; }
+            if (start < 0) { break; }
+            int closeTag = cur.IndexOf("</p:bg>", start);
+            int selfEnd = cur.IndexOf("/>", start);
+            int gt = cur.IndexOf(">", start);
+            int endIdx = -1;
+            if (selfEnd >= 0 && gt >= 0 && selfEnd + 1 == gt) {
+                endIdx = selfEnd + 2;
+            } else if (closeTag >= 0) {
+                endIdx = closeTag + 7;
+            } else {
+                break;
+            }
+            cur = cur.Substring(0, start) + cur.Substring(endIdx);
+        }
+        return cur;
+    }
+
     private string SlideXml(Presentation pres, Slide slide) {
         int estCap = 2048 + slide.shapes.Count * 512;
         StringBuilder sb = new StringBuilder(estCap);
@@ -1100,7 +1131,11 @@ public partial class PptxWriter {
             PptxWriter.AppendEscAttr(sb, slide.name);
             sb.Append("\"");
         }
-        sb.Append("><p:spTree>");
+        sb.Append(">");
+        if (!slide.bgColor.IsNone()) {
+            this.BgSolidXml(sb, slide.bgColor);
+        }
+        sb.Append("<p:spTree>");
         this.SpTreeHead(sb);
         int autoId = PptxWriter.NextAutoShapeId(slide);
         if (slide.animations != null && slide.animations.Count > 0) {

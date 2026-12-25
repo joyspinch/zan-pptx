@@ -714,6 +714,7 @@ public partial class PptxReader {
                 slide.name = cSld.AttrOr("name", "");
                 Argb sBg = this.ParseBgColor(cSld.Element("bg"), pres, this.curClrMap);
                 if (!sBg.IsNone()) {
+                    slide.bgColor = sBg;
                     slide.resolvedBgColor = sBg;
                 } else {
                     Argb layBg = Argb.None();

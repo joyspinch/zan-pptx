@@ -41,6 +41,10 @@ public class Slide {
     public List<PptAnimation> animations;
     public string timingXml;
     public bool timingDirty;
+    // 显式设置的幻灯片纯色背景（Argb.None = 未显式覆写，继承版式/母版）。
+    public Argb bgColor;
+    // 背景是否经过显式修改或清空（供透传写回区分“未动原文”与“主动清空回退母版”）。
+    public bool bgDirty;
     // 解析后的幻灯片背景纯色（含 theme schemeClr 解析；Argb.None = 未设置/非纯色）。
     public Argb resolvedBgColor;
     // 是否显示母版/版式非占位符装饰图形（p:sld showMasterSp；默认 true）。
@@ -69,9 +73,18 @@ public class Slide {
         this.animations = new List<PptAnimation>();
         this.timingXml = "";
         this.timingDirty = false;
+        this.bgColor = Argb.None();
+        this.bgDirty = false;
         this.resolvedBgColor = Argb.None();
         this.showMasterSp = true;
         this.hidden = false;
+    }
+
+    // 显式设定或清除（传入 Argb.None()）幻灯片级纯色背景，同步标记 bgDirty 供透传写回。
+    public void SetBgColor(Argb color) {
+        this.bgColor = color;
+        this.resolvedBgColor = color;
+        this.bgDirty = true;
     }
 
     // 追加文本框（txBox=1 + prstGeom rect + 单段落文本）。返回形状供继续设格式。
