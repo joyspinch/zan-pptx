@@ -1717,7 +1717,12 @@ public partial class PptxWriter {
             sb.Append("Chart ").Append(id);
         }
         sb.Append("\"/><p:cNvGraphicFramePr/><p:nvPr/></p:nvGraphicFramePr>");
-        sb.Append("<p:xfrm><a:off x=\"").Append(x).Append("\" y=\"").Append(y)
+        string xfAttrs = "";
+        if (ch.xfrm != null && ch.xfrm.attrs != null &&
+            (ch.xfrm.attrs.Contains("rot=") || ch.xfrm.attrs.Contains("flipH=") || ch.xfrm.attrs.Contains("flipV="))) {
+            xfAttrs = " " + ch.xfrm.attrs.Trim();
+        }
+        sb.Append("<p:xfrm").Append(xfAttrs).Append("><a:off x=\"").Append(x).Append("\" y=\"").Append(y)
             .Append("\"/><a:ext cx=\"").Append(cx).Append("\" cy=\"").Append(cy).Append("\"/></p:xfrm>");
         sb.Append("<a:graphic><a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/chart\"><c:chart xmlns:c=\"http://schemas.openxmlformats.org/drawingml/2006/chart\" xmlns:r=\"")
             .Append(PptxWriter.RNs()).Append("\" r:id=\"");
@@ -1921,6 +1926,7 @@ public partial class PptxWriter {
                 XmlDocument.EscapeText(sb, s.numberFormat);
                 sb.Append("</c:formatCode><c:ptCount val=\"").Append(cnt).Append("\"/>");
                 for (int i = 0; i < cnt; i = i + 1) {
+                    if (s.IsMissing(i)) { continue; }
                     double yv = s.values[i];
                     if ((yv - yv) != 0.0) { yv = 0.0; }
                     sb.Append("<c:pt idx=\"").Append(i).Append("\"><c:v>").Append(yv.ToString()).Append("</c:v></c:pt>");
@@ -1941,6 +1947,7 @@ public partial class PptxWriter {
                 XmlDocument.EscapeText(sb, s.numberFormat);
                 sb.Append("</c:formatCode><c:ptCount val=\"").Append(cnt).Append("\"/>");
                 for (int i = 0; i < cnt; i = i + 1) {
+                    if (s.IsMissing(i)) { continue; }
                     double val = s.values[i];
                     if ((val - val) != 0.0) { val = 0.0; }
                     sb.Append("<c:pt idx=\"").Append(i).Append("\"><c:v>").Append(val.ToString()).Append("</c:v></c:pt>");
@@ -1949,6 +1956,14 @@ public partial class PptxWriter {
             }
         }
         sb.Append("</c:ser>");
+    }
+
+    private static void AppendChartAxisScalingXml(StringBuilder sb, double logBase, bool reversed) {
+        sb.Append("<c:scaling>");
+        if (logBase >= 2.0 && logBase <= 1000.0) {
+            sb.Append("<c:logBase val=\"").Append(logBase.ToString()).Append("\"/>");
+        }
+        sb.Append("<c:orientation val=\"").Append(reversed ? "maxMin" : "minMax").Append("\"/></c:scaling>");
     }
 
     private string ChartXml(PptChart ch) {
@@ -1967,6 +1982,12 @@ public partial class PptxWriter {
         }
         sb.Append("<c:plotArea><c:layout/>");
         List<PptChartSeries> serList = ch.EffectiveSeries();
+        bool anySecSeries = false;
+        for (int si = 0; si < serList.Count; si = si + 1) {
+            if (serList[si] != null && serList[si].secondaryAxis) { anySecSeries = true; break; }
+        }
+        bool useSecAxis = (ch.secondaryAxis || anySecSeries) && serList.Count > 1 &&
+            ch.chartKind != PptChartKind.Pie && ch.chartKind != PptChartKind.Radar && ch.chartKind != PptChartKind.Scatter;
         if (ch.chartKind == PptChartKind.Combo) {
             int totalSer = serList.Count;
             int barCount = totalSer > 1 ? (totalSer - 1) : totalSer;
@@ -1979,9 +2000,21 @@ public partial class PptxWriter {
             for (int si = barCount; si < totalSer; si = si + 1) {
                 PptxWriter.AppendChartSeriesXml(sb, ch, serList[si], si, false);
             }
-            sb.Append("<c:axId val=\"1\"/><c:axId val=\"2\"/></c:lineChart>");
-            sb.Append("<c:catAx><c:axId val=\"1\"/><c:scaling><c:orientation val=\"minMax\"/></c:scaling><c:delete val=\"0\"/><c:axPos val=\"b\"/><c:crossAx val=\"2\"/></c:catAx>");
-            sb.Append("<c:valAx><c:axId val=\"2\"/><c:scaling><c:orientation val=\"minMax\"/></c:scaling><c:delete val=\"0\"/><c:axPos val=\"l\"/><c:crossAx val=\"1\"/></c:valAx>");
+            if (useSecAxis) {
+                sb.Append("<c:axId val=\"3\"/><c:axId val=\"4\"/></c:lineChart>");
+            } else {
+                sb.Append("<c:axId val=\"1\"/><c:axId val=\"2\"/></c:lineChart>");
+            }
+            sb.Append("<c:catAx><c:axId val=\"1\"/>");
+            PptxWriter.AppendChartAxisScalingXml(sb, 0.0, ch.catReversed);
+            sb.Append("<c:delete val=\"0\"/><c:axPos val=\"b\"/><c:crossAx val=\"2\"/></c:catAx>");
+            sb.Append("<c:valAx><c:axId val=\"2\"/>");
+            PptxWriter.AppendChartAxisScalingXml(sb, ch.valLogBase, ch.valReversed);
+            sb.Append("<c:delete val=\"0\"/><c:axPos val=\"l\"/><c:crossAx val=\"1\"/></c:valAx>");
+            if (useSecAxis) {
+                sb.Append("<c:catAx><c:axId val=\"3\"/><c:scaling><c:orientation val=\"minMax\"/></c:scaling><c:delete val=\"1\"/><c:axPos val=\"t\"/><c:crossAx val=\"4\"/></c:catAx>");
+                sb.Append("<c:valAx><c:axId val=\"4\"/><c:scaling><c:orientation val=\"minMax\"/></c:scaling><c:delete val=\"0\"/><c:axPos val=\"r\"/><c:crossAx val=\"3\"/><c:crosses val=\"max\"/></c:valAx>");
+            }
         } else {
             string tag = ch.is3D ? "bar3DChart" : "barChart";
             if (ch.chartKind == PptChartKind.Line) { tag = ch.is3D ? "line3DChart" : "lineChart"; }
@@ -1989,40 +2022,91 @@ public partial class PptxWriter {
             else if (ch.chartKind == PptChartKind.Scatter) { tag = "scatterChart"; }
             else if (ch.chartKind == PptChartKind.Area) { tag = ch.is3D ? "area3DChart" : "areaChart"; }
             else if (ch.chartKind == PptChartKind.Radar) { tag = "radarChart"; }
-            sb.Append("<c:" + tag + ">");
-            if (ch.chartKind == PptChartKind.Pie && ch.is3D) {
-                sb.Append("<c:varyColors val=\"1\"/>");
-            } else if (ch.chartKind == PptChartKind.Bar) {
-                sb.Append("<c:barDir val=\"col\"/><c:grouping val=\"clustered\"/>");
-            } else if (ch.chartKind == PptChartKind.Line || ch.chartKind == PptChartKind.Area) {
-                sb.Append("<c:grouping val=\"standard\"/>");
-            } else if (ch.chartKind == PptChartKind.Scatter) {
-                sb.Append("<c:scatterStyle val=\"lineMarker\"/>");
-            } else if (ch.chartKind == PptChartKind.Radar) {
-                sb.Append("<c:radarStyle val=\"marker\"/>");
-            }
-            if (ch.chartKind == PptChartKind.Bar && serList.Count > 0 && serList[0].varyColors) {
-                sb.Append("<c:varyColors val=\"1\"/>");
-            }
-            bool isScatter = ch.chartKind == PptChartKind.Scatter;
-            for (int si = 0; si < serList.Count; si = si + 1) {
-                PptxWriter.AppendChartSeriesXml(sb, ch, serList[si], si, isScatter);
-                if (ch.chartKind == PptChartKind.Pie) { break; }
-            }
-            if (ch.chartKind != PptChartKind.Pie) {
-                sb.Append("<c:axId val=\"1\"/><c:axId val=\"2\"/>");
-            }
-            sb.Append("</c:" + tag + ">");
-            if (ch.chartKind == PptChartKind.Scatter) {
-                sb.Append("<c:valAx><c:axId val=\"1\"/><c:scaling><c:orientation val=\"minMax\"/></c:scaling><c:delete val=\"0\"/><c:axPos val=\"b\"/><c:crossAx val=\"2\"/></c:valAx>");
-                sb.Append("<c:valAx><c:axId val=\"2\"/><c:scaling><c:orientation val=\"minMax\"/></c:scaling><c:delete val=\"0\"/><c:axPos val=\"l\"/><c:crossAx val=\"1\"/></c:valAx>");
-            } else if (ch.chartKind != PptChartKind.Pie) {
-                sb.Append("<c:catAx><c:axId val=\"1\"/><c:scaling><c:orientation val=\"minMax\"/></c:scaling><c:delete val=\"0\"/><c:axPos val=\"b\"/><c:crossAx val=\"2\"/></c:catAx>");
-                sb.Append("<c:valAx><c:axId val=\"2\"/><c:scaling><c:orientation val=\"minMax\"/></c:scaling><c:delete val=\"0\"/><c:axPos val=\"l\"/><c:crossAx val=\"1\"/></c:valAx>");
+            string grpVal = (ch.grouping == "stacked" || ch.grouping == "percentStacked") ? ch.grouping : "standard";
+            string barGrpVal = (ch.grouping == "stacked" || ch.grouping == "percentStacked") ? ch.grouping : "clustered";
+            if (useSecAxis) {
+                // 同类多图组双轴（主轴组 + 次轴组）
+                sb.Append("<c:" + tag + ">");
+                if (ch.chartKind == PptChartKind.Bar) {
+                    sb.Append("<c:barDir val=\"col\"/><c:grouping val=\"" + barGrpVal + "\"/>");
+                } else {
+                    sb.Append("<c:grouping val=\"" + grpVal + "\"/>");
+                }
+                for (int si = 0; si < serList.Count; si = si + 1) {
+                    bool isSec = anySecSeries ? serList[si].secondaryAxis : (si == serList.Count - 1);
+                    if (!isSec) { PptxWriter.AppendChartSeriesXml(sb, ch, serList[si], si, false); }
+                }
+                sb.Append("<c:axId val=\"1\"/><c:axId val=\"2\"/></c:" + tag + ">");
+                sb.Append("<c:" + tag + ">");
+                if (ch.chartKind == PptChartKind.Bar) {
+                    sb.Append("<c:barDir val=\"col\"/><c:grouping val=\"" + barGrpVal + "\"/>");
+                } else {
+                    sb.Append("<c:grouping val=\"" + grpVal + "\"/>");
+                }
+                for (int si = 0; si < serList.Count; si = si + 1) {
+                    bool isSec = anySecSeries ? serList[si].secondaryAxis : (si == serList.Count - 1);
+                    if (isSec) { PptxWriter.AppendChartSeriesXml(sb, ch, serList[si], si, false); }
+                }
+                sb.Append("<c:axId val=\"3\"/><c:axId val=\"4\"/></c:" + tag + ">");
+                sb.Append("<c:catAx><c:axId val=\"1\"/>");
+                PptxWriter.AppendChartAxisScalingXml(sb, 0.0, ch.catReversed);
+                sb.Append("<c:delete val=\"0\"/><c:axPos val=\"b\"/><c:crossAx val=\"2\"/></c:catAx>");
+                sb.Append("<c:valAx><c:axId val=\"2\"/>");
+                PptxWriter.AppendChartAxisScalingXml(sb, ch.valLogBase, ch.valReversed);
+                sb.Append("<c:delete val=\"0\"/><c:axPos val=\"l\"/><c:crossAx val=\"1\"/></c:valAx>");
+                sb.Append("<c:catAx><c:axId val=\"3\"/><c:scaling><c:orientation val=\"minMax\"/></c:scaling><c:delete val=\"1\"/><c:axPos val=\"t\"/><c:crossAx val=\"4\"/></c:catAx>");
+                sb.Append("<c:valAx><c:axId val=\"4\"/><c:scaling><c:orientation val=\"minMax\"/></c:scaling><c:delete val=\"0\"/><c:axPos val=\"r\"/><c:crossAx val=\"3\"/><c:crosses val=\"max\"/></c:valAx>");
+            } else {
+                sb.Append("<c:" + tag + ">");
+                if (ch.chartKind == PptChartKind.Pie && ch.is3D) {
+                    sb.Append("<c:varyColors val=\"1\"/>");
+                } else if (ch.chartKind == PptChartKind.Bar) {
+                    sb.Append("<c:barDir val=\"col\"/><c:grouping val=\"" + barGrpVal + "\"/>");
+                } else if (ch.chartKind == PptChartKind.Line || ch.chartKind == PptChartKind.Area) {
+                    sb.Append("<c:grouping val=\"" + grpVal + "\"/>");
+                } else if (ch.chartKind == PptChartKind.Scatter) {
+                    sb.Append("<c:scatterStyle val=\"lineMarker\"/>");
+                } else if (ch.chartKind == PptChartKind.Radar) {
+                    string rStyle = (ch.radarStyle == "standard" || ch.radarStyle == "filled" || ch.radarStyle == "marker") ? ch.radarStyle : "marker";
+                    sb.Append("<c:radarStyle val=\"").Append(rStyle).Append("\"/>");
+                }
+                if (ch.chartKind == PptChartKind.Bar && serList.Count > 0 && serList[0].varyColors) {
+                    sb.Append("<c:varyColors val=\"1\"/>");
+                }
+                bool isScatter = ch.chartKind == PptChartKind.Scatter;
+                for (int si = 0; si < serList.Count; si = si + 1) {
+                    PptxWriter.AppendChartSeriesXml(sb, ch, serList[si], si, isScatter);
+                    if (ch.chartKind == PptChartKind.Pie) { break; }
+                }
+                if (ch.chartKind == PptChartKind.Pie && ch.firstSliceAngle > 0) {
+                    sb.Append("<c:firstSliceAng val=\"" + (ch.firstSliceAngle % 360).ToString() + "\"/>");
+                }
+                if (ch.chartKind != PptChartKind.Pie) {
+                    sb.Append("<c:axId val=\"1\"/><c:axId val=\"2\"/>");
+                }
+                sb.Append("</c:" + tag + ">");
+                if (ch.chartKind == PptChartKind.Scatter) {
+                    sb.Append("<c:valAx><c:axId val=\"1\"/>");
+                    PptxWriter.AppendChartAxisScalingXml(sb, ch.xLogBase, ch.xReversed);
+                    sb.Append("<c:delete val=\"0\"/><c:axPos val=\"b\"/><c:crossAx val=\"2\"/></c:valAx>");
+                    sb.Append("<c:valAx><c:axId val=\"2\"/>");
+                    PptxWriter.AppendChartAxisScalingXml(sb, ch.valLogBase, ch.valReversed);
+                    sb.Append("<c:delete val=\"0\"/><c:axPos val=\"l\"/><c:crossAx val=\"1\"/></c:valAx>");
+                } else if (ch.chartKind != PptChartKind.Pie) {
+                    sb.Append("<c:catAx><c:axId val=\"1\"/>");
+                    PptxWriter.AppendChartAxisScalingXml(sb, 0.0, ch.catReversed);
+                    sb.Append("<c:delete val=\"0\"/><c:axPos val=\"b\"/><c:crossAx val=\"2\"/></c:catAx>");
+                    sb.Append("<c:valAx><c:axId val=\"2\"/>");
+                    PptxWriter.AppendChartAxisScalingXml(sb, ch.valLogBase, ch.valReversed);
+                    sb.Append("<c:delete val=\"0\"/><c:axPos val=\"l\"/><c:crossAx val=\"1\"/></c:valAx>");
+                }
             }
         }
         sb.Append("</c:plotArea>");
         sb.Append("<c:legend><c:legendPos val=\"b\"/><c:overlay val=\"0\"/></c:legend>");
+        if (ch.dispBlanksAs == "gap" || ch.dispBlanksAs == "span" || ch.dispBlanksAs == "zero") {
+            sb.Append("<c:dispBlanksAs val=\"").Append(ch.dispBlanksAs).Append("\"/>");
+        }
         sb.Append("<c:plotVisOnly val=\"1\"/></c:chart></c:chartSpace>");
         return sb.ToString();
     }

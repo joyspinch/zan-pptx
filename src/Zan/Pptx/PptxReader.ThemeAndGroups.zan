@@ -741,65 +741,54 @@ public partial class PptxReader {
         if (plot == null) { return null; }
         int kind = 0 - 1;
         bool is3D = false;
-        XmlNode barNode = plot.Element("barChart");
-        XmlNode bar3DNode = plot.Element("bar3DChart");
-        XmlNode lineNode = plot.Element("lineChart");
-        XmlNode line3DNode = plot.Element("line3DChart");
-        XmlNode pieNode = plot.Element("pieChart");
-        XmlNode pie3DNode = plot.Element("pie3DChart");
-        XmlNode doughnutNode = plot.Element("doughnutChart");
-        XmlNode scatterNode = plot.Element("scatterChart");
-        XmlNode areaNode = plot.Element("areaChart");
-        XmlNode area3DNode = plot.Element("area3DChart");
-        XmlNode radarNode = plot.Element("radarChart");
+        bool hasBarGroup = false;
+        bool hasLineGroup = false;
+        XmlNode scatterNode = null;
         List<XmlNode> kindEls = new List<XmlNode>();
-        if (barNode != null && lineNode != null) {
+        List<XmlNode> plotKids = plot.ElementChildren();
+        for (int pi = 0; pi < plotKids.Count; pi = pi + 1) {
+            XmlNode kn = plotKids[pi];
+            string ln = kn.LocalName();
+            if (ln == "barChart" || ln == "bar3DChart") {
+                hasBarGroup = true;
+                if (ln == "bar3DChart") { is3D = true; }
+                if (kind < 0) { kind = PptChartKind.Bar; }
+                kindEls.Add(kn);
+            } else if (ln == "lineChart" || ln == "line3DChart") {
+                hasLineGroup = true;
+                if (ln == "line3DChart") { is3D = true; }
+                if (kind < 0) { kind = PptChartKind.Line; }
+                kindEls.Add(kn);
+            } else if (ln == "pieChart" || ln == "pie3DChart" || ln == "doughnutChart") {
+                if (ln == "pie3DChart") { is3D = true; }
+                if (kind < 0) { kind = PptChartKind.Pie; }
+                kindEls.Add(kn);
+            } else if (ln == "scatterChart") {
+                scatterNode = kn;
+                if (kind < 0) { kind = PptChartKind.Scatter; }
+                kindEls.Add(kn);
+            } else if (ln == "areaChart" || ln == "area3DChart") {
+                if (ln == "area3DChart") { is3D = true; }
+                if (kind < 0) { kind = PptChartKind.Area; }
+                kindEls.Add(kn);
+            } else if (ln == "radarChart") {
+                if (kind < 0) { kind = PptChartKind.Radar; }
+                kindEls.Add(kn);
+            }
+        }
+        if (hasBarGroup && hasLineGroup) {
             kind = PptChartKind.Combo;
-            kindEls.Add(barNode);
-            kindEls.Add(lineNode);
-        } else if (barNode != null) {
-            kind = PptChartKind.Bar;
-            kindEls.Add(barNode);
-        } else if (bar3DNode != null) {
-            kind = PptChartKind.Bar;
-            is3D = true;
-            kindEls.Add(bar3DNode);
-        } else if (lineNode != null) {
-            kind = PptChartKind.Line;
-            kindEls.Add(lineNode);
-        } else if (line3DNode != null) {
-            kind = PptChartKind.Line;
-            is3D = true;
-            kindEls.Add(line3DNode);
-        } else if (pieNode != null) {
-            kind = PptChartKind.Pie;
-            kindEls.Add(pieNode);
-        } else if (pie3DNode != null) {
-            kind = PptChartKind.Pie;
-            is3D = true;
-            kindEls.Add(pie3DNode);
-        } else if (doughnutNode != null) {
-            kind = PptChartKind.Pie;
-            kindEls.Add(doughnutNode);
-        } else if (scatterNode != null) {
-            kind = PptChartKind.Scatter;
-            kindEls.Add(scatterNode);
-        } else if (areaNode != null) {
-            kind = PptChartKind.Area;
-            kindEls.Add(areaNode);
-        } else if (area3DNode != null) {
-            kind = PptChartKind.Area;
-            is3D = true;
-            kindEls.Add(area3DNode);
-        } else if (radarNode != null) {
-            kind = PptChartKind.Radar;
-            kindEls.Add(radarNode);
         }
         if (kind < 0 || kindEls.Count == 0) { return null; }
 
         PptChart ch = new PptChart();
         ch.chartKind = kind;
         ch.is3D = is3D;
+        XmlNode dispEl = chartEl.Element("dispBlanksAs");
+        if (dispEl != null) {
+            string dv = dispEl.AttrOr("val", "");
+            if (dv == "gap" || dv == "span" || dv == "zero") { ch.dispBlanksAs = dv; }
+        }
         XmlNode view3D = chartEl.Element("view3D");
         if (view3D != null) {
             XmlNode rxEl = view3D.Element("rotX");
@@ -811,6 +800,22 @@ public partial class PptxReader {
             if (ryEl != null) {
                 int ry = 0;
                 if (PptxXml.TryParseInt(ryEl.AttrOr("val", ""), out ry)) { ch.rotY = ry; }
+            }
+        }
+        // 识别次 Y 轴 ID（axPos="r" 或非散点图中的第二条及以上 valAx）
+        Dictionary<string, bool> secValAxIds = new Dictionary<string, bool>();
+        List<XmlNode> valAxes = plot.Elements("valAx");
+        if (scatterNode == null && valAxes.Count > 1) {
+            for (int vi = 0; vi < valAxes.Count; vi = vi + 1) {
+                XmlNode vax = valAxes[vi];
+                XmlNode idEl = vax.Element("axId");
+                XmlNode posEl = vax.Element("axPos");
+                string axIdVal = idEl != null ? idEl.AttrOr("val", "") : "";
+                string axPosVal = posEl != null ? posEl.AttrOr("val", "") : "";
+                if (axIdVal.Length > 0 && (axPosVal == "r" || (vi > 0 && axPosVal != "l"))) {
+                    secValAxIds[axIdVal] = true;
+                    ch.secondaryAxis = true;
+                }
             }
         }
         ch.prstGeom = "rect";
@@ -839,7 +844,40 @@ public partial class PptxReader {
         bool gotCats = false;
         int serOrdinal = 1;
         for (int ki = 0; ki < kindEls.Count; ki = ki + 1) {
-            List<XmlNode> sers = kindEls[ki].Elements("ser");
+            XmlNode grpEl = kindEls[ki];
+            if (ch.grouping.Length == 0) {
+                XmlNode grpNode = grpEl.Element("grouping");
+                if (grpNode != null) {
+                    string gv = grpNode.AttrOr("val", "");
+                    if (gv.Length > 0) { ch.grouping = gv; }
+                }
+            }
+            if (ch.chartKind == PptChartKind.Pie && ch.firstSliceAngle == 0) {
+                XmlNode angNode = grpEl.Element("firstSliceAng");
+                int deg = 0;
+                if (angNode != null && PptxXml.TryParseInt(angNode.AttrOr("val", ""), out deg) && deg >= 0 && deg <= 360) {
+                    ch.firstSliceAngle = deg % 360;
+                }
+            }
+            if (ch.chartKind == PptChartKind.Radar && ch.radarStyle.Length == 0) {
+                XmlNode rsNode = grpEl.Element("radarStyle");
+                if (rsNode != null) {
+                    string rv = rsNode.AttrOr("val", "");
+                    if (rv == "standard" || rv == "marker" || rv == "filled") { ch.radarStyle = rv; }
+                }
+            }
+            bool grpOnSec = false;
+            if (secValAxIds.Count > 0) {
+                List<XmlNode> grpAxes = grpEl.Elements("axId");
+                for (int ai = 0; ai < grpAxes.Count; ai = ai + 1) {
+                    string aid = grpAxes[ai].AttrOr("val", "");
+                    if (aid.Length > 0 && secValAxIds.ContainsKey(aid)) {
+                        grpOnSec = true;
+                        break;
+                    }
+                }
+            }
+            List<XmlNode> sers = grpEl.Elements("ser");
             for (int si = 0; si < sers.Count; si = si + 1) {
                 XmlNode ser = sers[si];
                 string sn = "系列 " + serOrdinal.ToString();
@@ -857,19 +895,99 @@ public partial class PptxReader {
                     }
                 }
                 List<double> sVals = new List<double>();
+                List<bool> sMissing = new List<bool>();
                 XmlNode val = ser.Element("val");
                 if (val == null) { val = ser.Element("yVal"); }
                 if (val != null) {
-                    PptxReader.CollectChartPoints(val, null, sVals);
+                    PptxReader.CollectChartPointsEx(val, null, sVals, sMissing);
                 }
                 PptChartSeries series = ch.AddSeries(sn, sVals);
-                this.ReadChartStyle(series, kindEls[ki], ser, val, serOrdinal - 1);
+                bool anyMissing = false;
+                for (int mi = 0; mi < sMissing.Count; mi = mi + 1) {
+                    if (sMissing[mi]) { anyMissing = true; break; }
+                }
+                if (anyMissing) { series.missing = sMissing; }
+                series.secondaryAxis = grpOnSec;
+                this.ReadChartStyle(series, grpEl, ser, val, serOrdinal - 1);
                 serOrdinal = serOrdinal + 1;
             }
         }
+        PptxReader.ReadChartAxesScaling(plot, scatterNode, ch);
         ch.SyncLegacyFromSeries();
         ch.dirty = false;
         return ch;
+    }
+
+    private static void ReadChartAxisScaling(XmlNode axis, out double logBase, out bool reversed) {
+        logBase = 0.0;
+        reversed = false;
+        if (axis == null) { return; }
+        XmlNode scaling = axis.Element("scaling");
+        if (scaling == null) { return; }
+        XmlNode lbNode = scaling.Element("logBase");
+        if (lbNode != null) {
+            double lb = 0.0;
+            if (double.TryParse(lbNode.AttrOr("val", ""), out lb) && lb >= 2.0 && lb <= 1000.0) {
+                logBase = lb;
+            }
+        }
+        XmlNode ori = scaling.Element("orientation");
+        if (ori != null && ori.AttrOr("val", "minMax") == "maxMin") {
+            reversed = true;
+        }
+    }
+
+    private static void ReadChartAxesScaling(XmlNode plot, XmlNode scatterNode, PptChart ch) {
+        if (plot == null || ch == null) { return; }
+        List<XmlNode> valAxes = plot.Elements("valAx");
+        if (ch.chartKind == PptChartKind.Scatter && valAxes.Count >= 2) {
+            int xIdx = 0;
+            int yIdx = 1;
+            if (scatterNode != null) {
+                List<XmlNode> ids = scatterNode.Elements("axId");
+                XmlNode a0 = valAxes[0].Element("axId");
+                XmlNode a1 = valAxes[1].Element("axId");
+                if (ids.Count >= 2 && a0 != null && a1 != null) {
+                    string xid = ids[0].AttrOr("val", "");
+                    string yid = ids[1].AttrOr("val", "");
+                    if (xid.Length > 0 && yid.Length > 0 && xid != yid) {
+                        if (a0.AttrOr("val", "") == yid && a1.AttrOr("val", "") == xid) {
+                            xIdx = 1;
+                            yIdx = 0;
+                        }
+                    }
+                }
+            }
+            double xlb = 0.0;
+            bool xrev = false;
+            PptxReader.ReadChartAxisScaling(valAxes[xIdx], out xlb, out xrev);
+            ch.xLogBase = xlb;
+            ch.xReversed = xrev;
+            double ylb = 0.0;
+            bool yrev = false;
+            PptxReader.ReadChartAxisScaling(valAxes[yIdx], out ylb, out yrev);
+            ch.valLogBase = ylb;
+            ch.valReversed = yrev;
+            return;
+        }
+        XmlNode catAx = plot.Element("catAx");
+        if (catAx != null) {
+            double clb = 0.0;
+            bool crev = false;
+            PptxReader.ReadChartAxisScaling(catAx, out clb, out crev);
+            ch.catReversed = crev;
+        }
+        for (int i = 0; i < valAxes.Count; i = i + 1) {
+            XmlNode ax = valAxes[i];
+            XmlNode pos = ax.Element("axPos");
+            if (pos != null && pos.AttrOr("val", "") == "r" && valAxes.Count > 1) { continue; }
+            double ylb = 0.0;
+            bool yrev = false;
+            PptxReader.ReadChartAxisScaling(ax, out ylb, out yrev);
+            ch.valLogBase = ylb;
+            ch.valReversed = yrev;
+            break;
+        }
     }
 
     private static bool ChartFlag(XmlNode node) {
@@ -1142,6 +1260,10 @@ public partial class PptxReader {
     }
 
     private static void CollectChartPoints(XmlNode container, List<string> outCats, List<double> outVals) {
+        PptxReader.CollectChartPointsEx(container, outCats, outVals, null);
+    }
+
+    private static void CollectChartPointsEx(XmlNode container, List<string> outCats, List<double> outVals, List<bool> outMissing) {
         if (container == null) { return; }
         XmlNode lit = container.Element("strLit");
         if (lit == null) { lit = container.Element("numLit"); }
@@ -1177,11 +1299,15 @@ public partial class PptxReader {
         }
         int baseCat = outCats != null ? outCats.Count : 0;
         int baseVal = outVals != null ? outVals.Count : 0;
+        int baseMiss = outMissing != null ? outMissing.Count : 0;
         if (outCats != null) {
             for (int k = 0; k < maxSlots; k = k + 1) { outCats.Add(""); }
         }
         if (outVals != null) {
             for (int k = 0; k < maxSlots; k = k + 1) { outVals.Add(0.0); }
+        }
+        if (outMissing != null) {
+            for (int k = 0; k < maxSlots; k = k + 1) { outMissing.Add(true); }
         }
         for (int i = 0; i < pts.Count; i = i + 1) {
             int slot = slotIndices[i];
@@ -1191,10 +1317,13 @@ public partial class PptxReader {
             if (outCats != null) { outCats[baseCat + slot] = s == null ? "" : s; }
             if (outVals != null) {
                 double dv = 0.0;
+                bool ok = false;
                 if (s != null && s.Length > 0) {
-                    if (!double.TryParse(s, out dv) || (dv - dv) != 0.0) { dv = 0.0; }
+                    if (double.TryParse(s, out dv) && (dv - dv) == 0.0) { ok = true; }
+                    else { dv = 0.0; }
                 }
                 outVals[baseVal + slot] = dv;
+                if (outMissing != null && ok) { outMissing[baseMiss + slot] = false; }
             }
         }
     }
