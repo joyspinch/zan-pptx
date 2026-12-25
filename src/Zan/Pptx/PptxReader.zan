@@ -50,6 +50,7 @@ public partial class PptxReader {
     private Dictionary<string, string> curClrMap;
     private Dictionary<string, int> curThemeColors;
     private Dictionary<string, PptRel> curRelMap;
+    private Dictionary<string, int> slideIndexByPath;
     // 母版/布局背景色缓存（路径/id → resolvedBgColor）。
     private Dictionary<long, Argb> masterBgColors;
     private Dictionary<long, Argb> layoutBgColors;
@@ -648,6 +649,15 @@ public partial class PptxReader {
         }
         Dictionary<long, int> layoutIndex = pres.IndexLayouts();
         List<XmlNode> items = idLst.Elements("sldId");
+        this.slideIndexByPath = new Dictionary<string, int>();
+        int validIdx = 0;
+        for (int i = 0; i < items.Count; i = i + 1) {
+            string sp0 = PptxReader.PathOfRid(items[i], rels);
+            if (sp0.Length > 0 && !this.slideIndexByPath.ContainsKey(sp0)) {
+                this.slideIndexByPath.Add(sp0, validIdx);
+                validIdx = validIdx + 1;
+            }
+        }
         for (int i = 0; i < items.Count; i = i + 1) {
             XmlNode n = items[i];
             int sid = 0;
@@ -1042,6 +1052,22 @@ public partial class PptxReader {
                 if (PptxXml.TryParseInt(n.AttrOr("id", ""), out id)) { s.id = id; }
                 s.name = n.AttrOr("name", "");
                 s.cNvPrAttrs = PptxReader.AttrExtras(n, PptxReader.CNvPrModeled);
+                XmlNode hlink = n.Element("hlinkClick");
+                if (hlink != null && this.curRelMap != null) {
+                    string hrid = hlink.AttrOr("id", "");
+                    string hact = hlink.AttrOr("action", "");
+                    PptRel hrel;
+                    if (hrid.Length > 0 && this.curRelMap.TryGetValue(hrid, out hrel) && hrel != null) {
+                        if ((hact.Contains("hlinksldjump") || hrel.type == "slide") && hrel.resolved != null && hrel.resolved.Length > 0 && this.slideIndexByPath != null) {
+                            int targetIdx = -1;
+                            if (this.slideIndexByPath.TryGetValue(hrel.resolved, out targetIdx)) {
+                                s.hyperlinkSlideIndex = targetIdx;
+                            }
+                        } else if (hrel.target != null && hrel.target.Length > 0) {
+                            s.hyperlinkUrl = hrel.target;
+                        }
+                    }
+                }
             } else if (ln == "cNvSpPr") {
                 string txBox = n.AttrOr("txBox", "");
                 if (txBox == "1" || txBox == "true") { s.isTextBox = true; }
@@ -1773,12 +1799,21 @@ public partial class PptxReader {
                 }
             } else if (ln == "hlinkClick") {
                 string hrid = n.AttrOr("id", "");
+                string hact = n.AttrOr("action", "");
                 bool resolvedLink = false;
                 if (owner != null && hrid.Length > 0 && this.curRelMap != null) {
                     PptRel hrel;
-                    if (this.curRelMap.TryGetValue(hrid, out hrel) && hrel != null && hrel.target != null && hrel.target.Length > 0) {
-                        owner.hyperlinkUrl = hrel.target;
-                        resolvedLink = true;
+                    if (this.curRelMap.TryGetValue(hrid, out hrel) && hrel != null) {
+                        if ((hact.Contains("hlinksldjump") || hrel.type == "slide") && hrel.resolved != null && hrel.resolved.Length > 0 && this.slideIndexByPath != null) {
+                            int targetIdx = -1;
+                            if (this.slideIndexByPath.TryGetValue(hrel.resolved, out targetIdx)) {
+                                owner.hyperlinkSlideIndex = targetIdx;
+                                resolvedLink = true;
+                            }
+                        } else if (hrel.target != null && hrel.target.Length > 0) {
+                            owner.hyperlinkUrl = hrel.target;
+                            resolvedLink = true;
+                        }
                     }
                 }
                 if (!resolvedLink && owner != null) {

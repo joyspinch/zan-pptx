@@ -26,8 +26,9 @@ public class PptRun {
     public bool isFld;
     public string fldXml;
     public string fldType;
-    // 文本运行级超链接（a:rPr/a:hlinkClick → 外部 URL；""=无超链接）。
+    // 文本运行级超链接（a:rPr/a:hlinkClick → 外部 URL 或内部幻灯片 0-based 索引，-1=无）。
     public string hyperlinkUrl;
+    public int hyperlinkSlideIndex;
 
     public PptRun() {
         this.text = "";
@@ -41,6 +42,7 @@ public class PptRun {
         this.fldXml = "";
         this.fldType = "";
         this.hyperlinkUrl = "";
+        this.hyperlinkSlideIndex = -1;
     }
 
     // 域求值文本：当 isFld 且 fldType == "slidenum" 且 slideNum >= 0 时返回动态页码，否则回退静态文本。

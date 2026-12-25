@@ -81,6 +81,9 @@ public class PptShape {
     public List<PptShape> groupChildren;
     // 自定义几何路径（a:custGeom 解析出的归一化多边形/折线子路径；null=无）。
     public List<PptCustomPath> customPaths;
+    // 形状级点击超链接（p:cNvPr/a:hlinkClick：外部 URL 或内部幻灯片跳转 0-based 索引，-1=无）。
+    public string hyperlinkUrl;
+    public int hyperlinkSlideIndex;
 
     public PptShape() {
         this.id = 0;
@@ -131,6 +134,8 @@ public class PptShape {
         this.isConnector = false;
         this.groupChildren = new List<PptShape>();
         this.customPaths = null;
+        this.hyperlinkUrl = "";
+        this.hyperlinkSlideIndex = -1;
     }
 
     // 是否为占位符形状。

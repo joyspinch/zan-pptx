@@ -45,6 +45,8 @@ public partial class PptxWriter {
     private Dictionary<PptChart, string> slideChartRids;
     private Dictionary<string, string> slideLinkRids;
     private List<string> slideLinkUrls;
+    private Dictionary<int, string> slideJumpRids;
+    private List<int> slideJumpTargets;
     // 只在一次 Save 中有效。按对象查图表，按登记顺序写内容类型。
     private Dictionary<PptChart, string> chartPathByObject;
     private Dictionary<string, bool> imagePaths;
@@ -96,6 +98,8 @@ public partial class PptxWriter {
             this.slideChartRids = null;
             this.slideLinkRids = null;
             this.slideLinkUrls = null;
+            this.slideJumpRids = null;
+            this.slideJumpTargets = null;
             this.soundPaths = null;
             this.soundDatas = null;
             this.slideAudioPath = "";
@@ -489,7 +493,7 @@ public partial class PptxWriter {
             // 图片与超链接关系：模型里用到的媒体与外部超链接（按形状顺序，去重）。
             this.BeginSlideRids();
             this.CollectSlideImages(s.shapes, sNeeds);
-            this.CollectSlideHyperlinks(s.shapes, sNeeds);
+            this.CollectSlideHyperlinks(s.shapes, sNeeds, slidePaths);
             if (dirtyNotePaths[i].Length > 0) {
                 sNeeds.Add(new PptRelNeed("notesSlide", dirtyNotePaths[i], true));
             }
@@ -541,6 +545,13 @@ public partial class PptxWriter {
                     this.slideAudioRid = sNeeds[k].assigned;
                 } else if (sNeeds[k].type == "hyperlink") {
                     this.slideLinkRids[sNeeds[k].target] = sNeeds[k].assigned;
+                } else if (sNeeds[k].type == "slide") {
+                    for (int sj = 0; sj < slidePaths.Count; sj = sj + 1) {
+                        if (slidePaths[sj] == sNeeds[k].target) {
+                            this.slideJumpRids[sj] = sNeeds[k].assigned;
+                            break;
+                        }
+                    }
                 }
             }
             entries.Add(new ZipEntry(sPath, Encoding.GetBytes(
@@ -734,31 +745,52 @@ public partial class PptxWriter {
         }
     }
 
-    private void CollectSlideHyperlinks(List<PptShape> shapes, List<PptRelNeed> needs) {
+    private void AddHyperlinkNeed(string url, List<PptRelNeed> needs) {
+        if (url == null || url.Length == 0 || this.slideLinkRids.ContainsKey(url)) { return; }
+        this.slideLinkRids.Add(url, "");
+        this.slideLinkUrls.Add(url);
+        PptRelNeed hn = new PptRelNeed("hyperlink", url, false);
+        hn.external = true;
+        needs.Add(hn);
+    }
+
+    private void AddSlideJumpNeed(int targetIdx, List<PptRelNeed> needs, List<string> slidePaths) {
+        if (slidePaths == null || targetIdx < 0 || targetIdx >= slidePaths.Count) { return; }
+        if (this.slideJumpRids.ContainsKey(targetIdx)) { return; }
+        this.slideJumpRids.Add(targetIdx, "");
+        this.slideJumpTargets.Add(targetIdx);
+        needs.Add(new PptRelNeed("slide", slidePaths[targetIdx], false));
+    }
+
+    private void CollectSlideHyperlinks(List<PptShape> shapes, List<PptRelNeed> needs, List<string> slidePaths) {
         if (shapes == null) { return; }
         for (int i = 0; i < shapes.Count; i = i + 1) {
             PptShape sh = shapes[i];
             if (sh == null) { continue; }
+            if (sh.hyperlinkSlideIndex >= 0) {
+                this.AddSlideJumpNeed(sh.hyperlinkSlideIndex, needs, slidePaths);
+            } else if (sh.hyperlinkUrl != null && sh.hyperlinkUrl.Length > 0) {
+                this.AddHyperlinkNeed(sh.hyperlinkUrl, needs);
+            }
             if (sh.txBody != null && sh.txBody.paras != null) {
                 for (int pi = 0; pi < sh.txBody.paras.Count; pi = pi + 1) {
                     PptParagraph para = sh.txBody.paras[pi];
                     if (para == null || para.runs == null) { continue; }
                     for (int ri = 0; ri < para.runs.Count; ri = ri + 1) {
                         PptRun r = para.runs[ri];
-                        if (r != null && r.hyperlinkUrl != null && r.hyperlinkUrl.Length > 0 && !this.slideLinkRids.ContainsKey(r.hyperlinkUrl)) {
-                            this.slideLinkRids.Add(r.hyperlinkUrl, "");
-                            this.slideLinkUrls.Add(r.hyperlinkUrl);
-                            PptRelNeed hn = new PptRelNeed("hyperlink", r.hyperlinkUrl, false);
-                            hn.external = true;
-                            needs.Add(hn);
+                        if (r == null) { continue; }
+                        if (r.hyperlinkSlideIndex >= 0) {
+                            this.AddSlideJumpNeed(r.hyperlinkSlideIndex, needs, slidePaths);
+                        } else if (r.hyperlinkUrl != null && r.hyperlinkUrl.Length > 0) {
+                            this.AddHyperlinkNeed(r.hyperlinkUrl, needs);
                         }
                     }
                 }
             }
             PptRawShape raw = sh as PptRawShape;
-            if (raw != null) { this.CollectSlideHyperlinks(raw.expandedShapes, needs); }
+            if (raw != null) { this.CollectSlideHyperlinks(raw.expandedShapes, needs, slidePaths); }
             if (sh.groupChildren != null && sh.groupChildren.Count > 0) {
-                this.CollectSlideHyperlinks(sh.groupChildren, needs);
+                this.CollectSlideHyperlinks(sh.groupChildren, needs, slidePaths);
             }
         }
     }
@@ -1492,7 +1524,20 @@ public partial class PptxWriter {
         if (this.RawEnabled() && s.cNvPrAttrs.Length > 0) {
             sb.Append(s.cNvPrAttrs);
         }
-        sb.Append("/>");
+        string shJumpRid = s.hyperlinkSlideIndex >= 0 ? this.AllocSlideJumpRid(s.hyperlinkSlideIndex) : "";
+        string shLinkRid = (shJumpRid.Length == 0 && s.hyperlinkUrl != null && s.hyperlinkUrl.Length > 0)
+            ? this.AllocSlideLinkRid(s.hyperlinkUrl) : "";
+        if (shJumpRid.Length > 0) {
+            sb.Append("><a:hlinkClick r:id=\"");
+            PptxWriter.AppendEscAttr(sb, shJumpRid);
+            sb.Append("\" action=\"").Append("ppaction" + "://hlinksldjump").Append("\"/></p:cNvPr>");
+        } else if (shLinkRid.Length > 0) {
+            sb.Append("><a:hlinkClick r:id=\"");
+            PptxWriter.AppendEscAttr(sb, shLinkRid);
+            sb.Append("\"/></p:cNvPr>");
+        } else {
+            sb.Append("/>");
+        }
     }
 
     // p:nvPr（占位符引用；无 ph 出自闭合元素）。
