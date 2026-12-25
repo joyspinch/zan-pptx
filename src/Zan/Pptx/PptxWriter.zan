@@ -958,11 +958,19 @@ public partial class PptxWriter {
     }
 
     // p:presentation（透传路径）：模型重生成 + 根级未建模子元素按段回写。
+    private static string FirstSlideAttr(Presentation pres) {
+        if (pres != null && pres.firstSlideNum >= 0 && pres.firstSlideNum != 1 && pres.firstSlideNum <= 9999) {
+            return " firstSlideNum=\"" + pres.firstSlideNum.ToString() + "\"";
+        }
+        return "";
+    }
+
     private string PresentationXmlWithPackage(Presentation pres, List<PptRelNeed> presNeeds) {
         PptRawBuckets raw = this.package.presRaw;
         StringBuilder sb = new StringBuilder();
         sb.Append(PptxWriter.Head());
         sb.Append("<p:presentation" + PptxWriter.RootAttrs() +
+            PptxWriter.FirstSlideAttr(pres) +
             this.package.RootAttrExtras(this.package.presentationPath) + ">");
         sb.Append(raw.At(0));
         sb.Append("<p:sldMasterIdLst>");
@@ -1245,7 +1253,7 @@ public partial class PptxWriter {
     private string PresentationXml(Presentation pres) {
         StringBuilder sb = new StringBuilder();
         sb.Append(PptxWriter.Head());
-        sb.Append("<p:presentation" + PptxWriter.RootAttrs() + ">");
+        sb.Append("<p:presentation" + PptxWriter.RootAttrs() + PptxWriter.FirstSlideAttr(pres) + ">");
         sb.Append("<p:sldMasterIdLst>");
         long mid = pres.masters.Count > 0 && pres.masters[0].id > 0
             ? pres.masters[0].id : 2147483648;

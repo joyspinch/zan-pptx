@@ -310,6 +310,7 @@ public class PptTableCell {
                     nr.isBr = sr.isBr;
                     nr.isFld = sr.isFld;
                     nr.fldXml = sr.fldXml;
+                    nr.fldType = sr.fldType;
                     nr.rPrAttrs = sr.rPrAttrs;
                     nr.rPrLnXml = sr.rPrLnXml;
                     nr.rPrMidXml = sr.rPrMidXml;

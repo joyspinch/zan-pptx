@@ -21,10 +21,11 @@ public class PptRun {
     public string rPrLnXml;
     public string rPrMidXml;
     public string rPrAfterXml;
-    // 域 run（a:fld，W10b）：文本取自 a:t；fldXml = a:fld 原文
-    //（透传路径原样回写，纯模型重建路径降级为普通文本 run）。
+    // 域 run（a:fld，W10b）：文本取自 a:t；fldXml = a:fld 原文；
+    // fldType = a:fld/@type（如 "slidenum"、"datetimeFigureOut" 等，用于动态求值与模型写出）。
     public bool isFld;
     public string fldXml;
+    public string fldType;
 
     public PptRun() {
         this.text = "";
@@ -36,6 +37,15 @@ public class PptRun {
         this.rPrAfterXml = "";
         this.isFld = false;
         this.fldXml = "";
+        this.fldType = "";
+    }
+
+    // 域求值文本：当 isFld 且 fldType == "slidenum" 且 slideNum >= 0 时返回动态页码，否则回退静态文本。
+    public string EvalText(int slideNum) {
+        if (this.isFld && this.fldType != null && this.fldType.ToLower() == "slidenum" && slideNum >= 0) {
+            return slideNum.ToString();
+        }
+        return this.text != null ? this.text : "";
     }
 
     // 是否为"空 run"（无文本、非换行、无格式——写侧跳过不输出）。

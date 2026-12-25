@@ -350,9 +350,19 @@ public partial class PptxWriter {
             PptRun r = para.runs[i];
             if (r.IsEmpty()) { continue; }
             if (r.isFld) {
-                // 域 run：透传路径原样回写 a:fld；纯模型重建降级为普通文本 run。
+                // 域 run：透传路径原样回写 a:fld；纯模型路径若有 fldType 则写出标准 a:fld，否则降级普通文本 run。
                 if (this.RawEnabled() && r.fldXml.Length > 0) {
                     sb.Append(r.fldXml);
+                } else if (r.fldType != null && r.fldType.Length > 0) {
+                    sb.Append("<a:fld id=\"{00000000-0000-0000-0000-000000000001}\" type=\"");
+                    PptxWriter.AppendEscAttr(sb, r.fldType);
+                    sb.Append("\">");
+                    if (r.runFormat.HasAny() || (this.RawEnabled() && (r.rPrAfterXml.Length > 0 || r.rPrMidXml.Length > 0 || r.rPrLnXml.Length > 0 || r.rPrAttrs.Length > 0))) {
+                        this.RunFormatXml(sb, r.runFormat, r);
+                    }
+                    sb.Append("<a:t>");
+                    XmlDocument.EscapeText(sb, r.text);
+                    sb.Append("</a:t></a:fld>");
                 } else {
                     sb.Append("<a:r><a:t>");
                     XmlDocument.EscapeText(sb, r.text);

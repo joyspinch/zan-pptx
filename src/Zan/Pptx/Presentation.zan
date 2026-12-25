@@ -18,6 +18,8 @@ public class Presentation {
     public int notesW;
     // 备注页高（p:notesSz cy，EMU；默认 9144000）。
     public int notesH;
+    // 起始幻灯片编号（p:presentation firstSlideNum；默认 1，范围 0..9999）。
+    public int firstSlideNum;
     // 有序幻灯片（sldIdLst 顺序）。
     public List<Slide> slides;
     // 母版表（读侧收集全部；写侧 v1 只写第一个——多母版警告丢弃，见 API）。
@@ -39,6 +41,7 @@ public class Presentation {
         this.slideH = 6858000;
         this.notesW = 6858000;
         this.notesH = 9144000;
+        this.firstSlideNum = 1;
         this.slides = new List<Slide>();
         this.masters = new List<PptSlideMaster>();
         this.layouts = new List<PptSlideLayout>();
@@ -101,6 +104,13 @@ public class Presentation {
     // 幻灯片数量。
     public int SlideCount() {
         return this.slides.Count;
+    }
+
+    // 计算 0 基索引对应的显示幻灯片编号（遵循 firstSlideNum）。
+    public int SlideNumberAt(int zeroBasedIndex) {
+        int start = (this.firstSlideNum >= 0 && this.firstSlideNum <= 9999) ? this.firstSlideNum : 1;
+        int idx = zeroBasedIndex >= 0 ? zeroBasedIndex : 0;
+        return start + idx;
     }
 
     public static Presentation LoadBytes(byte[] data, out string error) {

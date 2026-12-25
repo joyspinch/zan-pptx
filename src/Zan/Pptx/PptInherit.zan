@@ -351,6 +351,7 @@ public class PptInherit {
                 nr.isBr = sr.isBr;
                 nr.isFld = sr.isFld;
                 nr.fldXml = sr.fldXml;
+                nr.fldType = sr.fldType;
                 PptRunFormat rf = sr.runFormat.Clone();
                 PptInherit.ApplyStyleLevelToRun(rf, lvShape);
                 PptInherit.ApplyStyleLevelToRun(rf, lvLay);
