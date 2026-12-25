@@ -41,6 +41,12 @@ public class Presentation {
     public Dictionary<string, string> masterClrMap;
     // 主题配色是否被显式修改（false = 透传原 theme*.xml 字节；true = 用 themeColors 重写）。
     public bool themeDirty;
+    // 文档核心元数据（docProps/core.xml：dc:title / dc:creator / dc:subject / cp:keywords）。
+    public string docTitle;
+    public string docAuthor;
+    public string docSubject;
+    public string docKeywords;
+    public bool corePropsModified;
     internal PptxPackage sourcePackage;
 
     public Presentation() {
@@ -62,6 +68,18 @@ public class Presentation {
         this.themeColors = new Dictionary<string, int>();
         this.masterClrMap = new Dictionary<string, string>();
         this.themeDirty = false;
+        this.docTitle = "";
+        this.docAuthor = "";
+        this.docSubject = "";
+        this.docKeywords = "";
+        this.corePropsModified = false;
+    }
+
+    public bool HasCoreProperties() {
+        return (this.docTitle != null && this.docTitle.Length > 0)
+            || (this.docAuthor != null && this.docAuthor.Length > 0)
+            || (this.docSubject != null && this.docSubject.Length > 0)
+            || (this.docKeywords != null && this.docKeywords.Length > 0);
     }
 
     // 追加空幻灯片（layoutId = -1 未关联；写侧兜底绑第一个布局）。

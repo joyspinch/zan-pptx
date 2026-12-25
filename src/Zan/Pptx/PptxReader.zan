@@ -160,6 +160,7 @@ public partial class PptxReader {
         // 4) 包内模型。
         Presentation pres = new Presentation();
         pres.sourcePackage = this.package;
+        this.ReadCoreProperties(pres, rootRels);
         this.curPres = pres;
         this.curClrMap = pres.masterClrMap;
         this.curThemeColors = pres.themeColors;
@@ -1800,4 +1801,23 @@ public partial class PptxReader {
 
     // ---- 主题色与颜色修饰解析 ----
 
+    private void ReadCoreProperties(Presentation pres, XmlDocument rootRels) {
+        string corePath = PptxReader.FindTargetByType(rootRels, "core-properties");
+        if (corePath == null || corePath.Length == 0) { corePath = "docProps/core.xml"; }
+        XmlDocument coreDoc = this.TryLoadXml(corePath, false);
+        if (coreDoc == null) { return; }
+        XmlNode root = coreDoc.RootElement();
+        if (root == null || root.children == null) { return; }
+        for (int i = 0; i < root.children.Count; i = i + 1) {
+            XmlNode ch = root.children[i];
+            if (ch == null || ch.kind != 0) { continue; }
+            string ln = ch.LocalName();
+            string txt = ch.InnerText();
+            if (txt == null) { txt = ""; }
+            if (ln == "title") { pres.docTitle = txt; }
+            else if (ln == "creator") { pres.docAuthor = txt; }
+            else if (ln == "subject") { pres.docSubject = txt; }
+            else if (ln == "keywords") { pres.docKeywords = txt; }
+        }
+    }
 }

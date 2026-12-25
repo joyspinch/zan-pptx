@@ -146,9 +146,10 @@ public partial class PptxWriter {
             layoutsOut = new List<PptSlideLayout>();
             layoutsOut.Add(new PptSlideLayout());
         }
-        List<ZipEntry> entries = new List<ZipEntry>(12 + pres.slides.Count * 4);
+        bool hasCore = pres.HasCoreProperties();
+        List<ZipEntry> entries = new List<ZipEntry>(13 + pres.slides.Count * 4);
         entries.Add(new ZipEntry("[Content_Types].xml", null));
-        entries.Add(new ZipEntry("_rels/.rels", this.GetRootRelsBytes()));
+        entries.Add(new ZipEntry("_rels/.rels", hasCore ? Encoding.GetBytes(this.RootRelsXmlWithCore(true)) : this.GetRootRelsBytes()));
         entries.Add(new ZipEntry("ppt/presentation.xml", Encoding.GetBytes(this.PresentationXml(pres))));
         entries.Add(new ZipEntry("ppt/_rels/presentation.xml.rels", Encoding.GetBytes(this.PresentationRelsXml(pres))));
         // 母版（含布局引用表与母版图片关系——本包全部布局挂到该母版）。
@@ -216,6 +217,9 @@ public partial class PptxWriter {
         }
         // 主题（最小合法集；默认主题直取静态字节缓存）。
         entries.Add(new ZipEntry("ppt/theme/theme1.xml", this.GetThemeBytes(pres)));
+        if (hasCore) {
+            entries.Add(new ZipEntry("docProps/core.xml", Encoding.GetBytes(PptxWriter.CorePropsXml(pres))));
+        }
         // 媒体（图片 + 切换音频，路径去重）。
         if (pres.images.Count > 0 || this.soundPaths.Count > 0) {
             Dictionary<string, bool> writtenMedia = new Dictionary<string, bool>();
@@ -304,11 +308,26 @@ public partial class PptxWriter {
         List<string> dirtyNotePaths = PptxWriter.PlanNotes(pres, paths, excluded);
         Dictionary<string, bool> pendingCharts = this.PlanCharts(pres, paths, excluded);
         this.ExcludeOldSlides(pres, slidePaths, dirtyNotePaths, excluded);
+        bool rewriteCore = pres.corePropsModified;
+        bool hasCore = pres.HasCoreProperties();
+        if (rewriteCore) {
+            if (!excluded.ContainsKey("docProps/core.xml")) { excluded.Add("docProps/core.xml", true); }
+            List<OoxmlRelEntry> origRoot = OoxmlPackage.ParseRels(pkg.PartBytes(pkg.rootRelsPath));
+            if (origRoot != null) {
+                for (int i = 0; i < origRoot.Count; i = i + 1) {
+                    if (origRoot[i].tail == "core-properties" && origRoot[i].mode != "External") {
+                        string oldCore = OoxmlPackage.ResolveTarget("", origRoot[i].target);
+                        if (oldCore.Length > 0 && !excluded.ContainsKey(oldCore)) { excluded.Add(oldCore, true); }
+                    }
+                }
+            }
+        }
         List<string> passthrough = pkg.PassthroughParts(excluded);
 
         // 可用部件集供关系合并时判定悬空目标。音频须在生成 Content Types 前登记。
         Dictionary<string, bool> available = new Dictionary<string, bool>();
         available[presPath] = true;
+        if (rewriteCore && hasCore) { available["docProps/core.xml"] = true; }
         PptxWriter.MarkAvailable(available, passthrough);
         PptxWriter.MarkAvailable(available, masterPaths);
         PptxWriter.MarkAvailable(available, layoutPaths);
@@ -339,13 +358,13 @@ public partial class PptxWriter {
 
         // [Content_Types].xml：重生成 + 合入透传部件条目。
         string ct = this.ContentTypesXmlWithPackage(pres, presPath, slidePaths, masterPaths, layoutPaths, dirtyNotePaths,
-            needTheme ? themePath : "");
+            needTheme ? themePath : "", rewriteCore && hasCore);
         ct = pkg.MergeContentTypes(ct, passthrough, this.warnings);
         entries.Add(new ZipEntry(pkg.contentTypesPath, Encoding.GetBytes(ct)));
 
         // _rels/.rels：主部件 + 原根关系（docProps/thumbnail）合并。
         entries.Add(new ZipEntry(pkg.rootRelsPath,
-            Encoding.GetBytes(this.RootRelsXmlWithPackage(presPath, available))));
+            Encoding.GetBytes(this.RootRelsXmlWithPackage(presPath, available, rewriteCore, hasCore))));
 
         // 主部件 + 其 rels（rels 先出——presentation.xml 要用分配好的 r:id）。
         // 顺序与模型对齐，PresentationXmlWithPackage 直接按页、母版的下标取回分配结果。
@@ -370,6 +389,9 @@ public partial class PptxWriter {
         // 主题（原包无 → 补最小主题；themeDirty → 重建原路径；否则在透传清单里字节保留）。
         if (needTheme || rewriteTheme) {
             entries.Add(new ZipEntry(themePath, Encoding.GetBytes(this.ThemeXml(pres))));
+        }
+        if (rewriteCore && hasCore) {
+            entries.Add(new ZipEntry("docProps/core.xml", Encoding.GetBytes(PptxWriter.CorePropsXml(pres))));
         }
 
         this.WriteRemainingParts(entries, pres, passthrough, rewriteTheme ? themePath : "");
@@ -871,7 +893,7 @@ public partial class PptxWriter {
     // Core 的 MergeContentTypes 合入原条目（新增媒体补扩展名 Default）。
     private string ContentTypesXmlWithPackage(Presentation pres, string presPath, List<string> slidePaths,
                                               List<string> masterPaths, List<string> layoutPaths,
-                                              List<string> dirtyNotePaths, string newThemePath) {
+                                              List<string> dirtyNotePaths, string newThemePath, bool includeCoreProps) {
         StringBuilder sb = new StringBuilder();
         sb.Append(PptxWriter.Head());
         sb.Append("<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\">");
@@ -923,13 +945,39 @@ public partial class PptxWriter {
             sb.Append("<Override PartName=\"/" + PptxWriter.EscAttrV(newThemePath) +
                 "\" ContentType=\"application/vnd.openxmlformats-officedocument.theme+xml\"/>");
         }
+        if (includeCoreProps) {
+            sb.Append("<Override PartName=\"/docProps/core.xml\" ContentType=\"application/vnd.openxmlformats-package.core-properties+xml\"/>");
+        }
         sb.Append("</Types>");
+        return sb.ToString();
+    }
+
+    private static string CorePropsXml(Presentation pres) {
+        StringBuilder sb = new StringBuilder();
+        sb.Append(PptxWriter.Head());
+        sb.Append("<cp:coreProperties xmlns:cp=\"http://schemas.openxmlformats.org/package/2006/metadata/core-properties\" ");
+        sb.Append("xmlns:dc=\"http://purl.org/dc/elements/1.1/\" ");
+        sb.Append("xmlns:dcterms=\"http://purl.org/dc/terms/\" ");
+        sb.Append("xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\">");
+        if (pres.docTitle != null && pres.docTitle.Length > 0) {
+            sb.Append("<dc:title>" + PptxWriter.EscAttrV(pres.docTitle) + "</dc:title>");
+        }
+        if (pres.docSubject != null && pres.docSubject.Length > 0) {
+            sb.Append("<dc:subject>" + PptxWriter.EscAttrV(pres.docSubject) + "</dc:subject>");
+        }
+        if (pres.docAuthor != null && pres.docAuthor.Length > 0) {
+            sb.Append("<dc:creator>" + PptxWriter.EscAttrV(pres.docAuthor) + "</dc:creator>");
+        }
+        if (pres.docKeywords != null && pres.docKeywords.Length > 0) {
+            sb.Append("<cp:keywords>" + PptxWriter.EscAttrV(pres.docKeywords) + "</cp:keywords>");
+        }
+        sb.Append("</cp:coreProperties>");
         return sb.ToString();
     }
 
     // _rels/.rels（透传路径）：主部件 + 原根关系（docProps/thumbnail）合并。
     // 根关系 id 不被任何部件引用，可安全重编号为 rId2 起。
-    private string RootRelsXmlWithPackage(string presPath, Dictionary<string, bool> available) {
+    private string RootRelsXmlWithPackage(string presPath, Dictionary<string, bool> available, bool rewriteCore, bool hasCore) {
         PptxPackage pkg = this.package;
         List<OoxmlRelEntry> orig = OoxmlPackage.ParseRels(pkg.PartBytes(pkg.rootRelsPath));
         StringBuilder sb = new StringBuilder();
@@ -938,10 +986,16 @@ public partial class PptxWriter {
         sb.Append("<Relationship Id=\"rId1\" Type=\"" + PptxWriter.RNs() +
             "/officeDocument\" Target=\"" + PptxWriter.EscAttrV(presPath) + "\"/>");
         int next = 2;
+        if (rewriteCore && hasCore) {
+            sb.Append("<Relationship Id=\"rId" + next.ToString() +
+                "\" Type=\"http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties\" Target=\"docProps/core.xml\"/>");
+            next = next + 1;
+        }
         if (orig != null) {
             for (int i = 0; i < orig.Count; i = i + 1) {
                 OoxmlRelEntry rel = orig[i];
                 if (rel.tail == "officeDocument") { continue; }
+                if (rewriteCore && rel.tail == "core-properties") { continue; }
                 if (rel.mode != "External") {
                     string target = OoxmlPackage.ResolveTarget("", rel.target);
                     if (!available.ContainsKey(target)) {
@@ -1295,16 +1349,26 @@ public partial class PptxWriter {
                 "\" ContentType=\"application/vnd.openxmlformats-officedocument.drawingml.chart+xml\"/>");
         }
         sb.Append("<Override PartName=\"/ppt/theme/theme1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.theme+xml\"/>");
+        if (pres.HasCoreProperties()) {
+            sb.Append("<Override PartName=\"/docProps/core.xml\" ContentType=\"application/vnd.openxmlformats-package.core-properties+xml\"/>");
+        }
         sb.Append("</Types>");
         return sb.ToString();
     }
 
     private string RootRelsXml() {
+        return this.RootRelsXmlWithCore(false);
+    }
+
+    private string RootRelsXmlWithCore(bool includeCore) {
         StringBuilder sb = new StringBuilder();
         sb.Append(PptxWriter.Head());
         sb.Append("<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">");
         sb.Append("<Relationship Id=\"rId1\" Type=\"" + PptxWriter.RNs() +
             "/officeDocument\" Target=\"ppt/presentation.xml\"/>");
+        if (includeCore) {
+            sb.Append("<Relationship Id=\"rId2\" Type=\"http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties\" Target=\"docProps/core.xml\"/>");
+        }
         sb.Append("</Relationships>");
         return sb.ToString();
     }
