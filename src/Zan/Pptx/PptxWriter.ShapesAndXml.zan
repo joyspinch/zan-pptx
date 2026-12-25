@@ -357,7 +357,7 @@ public partial class PptxWriter {
                     sb.Append("<a:fld id=\"{00000000-0000-0000-0000-000000000001}\" type=\"");
                     PptxWriter.AppendEscAttr(sb, r.fldType);
                     sb.Append("\">");
-                    if (r.runFormat.HasAny() || (this.RawEnabled() && (r.rPrAfterXml.Length > 0 || r.rPrMidXml.Length > 0 || r.rPrLnXml.Length > 0 || r.rPrAttrs.Length > 0))) {
+                    if (r.runFormat.HasAny() || (r.hyperlinkUrl != null && r.hyperlinkUrl.Length > 0) || (this.RawEnabled() && (r.rPrAfterXml.Length > 0 || r.rPrMidXml.Length > 0 || r.rPrLnXml.Length > 0 || r.rPrAttrs.Length > 0))) {
                         this.RunFormatXml(sb, r.runFormat, r);
                     }
                     sb.Append("<a:t>");
@@ -376,7 +376,7 @@ public partial class PptxWriter {
                 sb.Append("</a:br>");
             } else {
                 sb.Append("<a:r>");
-                if (r.runFormat.HasAny() || (this.RawEnabled() && (r.rPrAfterXml.Length > 0 || r.rPrMidXml.Length > 0 || r.rPrLnXml.Length > 0 || r.rPrAttrs.Length > 0))) {
+                if (r.runFormat.HasAny() || (r.hyperlinkUrl != null && r.hyperlinkUrl.Length > 0) || (this.RawEnabled() && (r.rPrAfterXml.Length > 0 || r.rPrMidXml.Length > 0 || r.rPrLnXml.Length > 0 || r.rPrAttrs.Length > 0))) {
                     this.RunFormatXml(sb, r.runFormat, r);
                 }
                 sb.Append("<a:t>");
@@ -643,8 +643,10 @@ public partial class PptxWriter {
             midXml = PptxWriter.StripHighlightTags(midXml);
         }
         if (attrs.Length > 0) { sb.Append(attrs); }
+        string hlinkRid = (owner != null && owner.hyperlinkUrl != null && owner.hyperlinkUrl.Length > 0)
+            ? this.AllocSlideLinkRid(owner.hyperlinkUrl) : "";
         bool hasOutline = f.outlineW > 0 || !f.outlineColor.IsNone();
-        bool anyChild = lnXml.Length > 0 || hasOutline || midXml.Length > 0 || afterXml.Length > 0 ||
+        bool anyChild = lnXml.Length > 0 || hasOutline || midXml.Length > 0 || afterXml.Length > 0 || hlinkRid.Length > 0 ||
             !f.color.IsNone() || !f.highlight.IsNone() || !f.uColor.IsNone() || f.fontName.Length > 0 || f.eastAsia.Length > 0 || f.csFont.Length > 0 || (f.symFont != null && f.symFont.Length > 0);
         if (!anyChild) {
             sb.Append("/>");
@@ -710,6 +712,11 @@ public partial class PptxWriter {
         if (f.symFont != null && f.symFont.Length > 0) {
             sb.Append("<a:sym typeface=\"");
             PptxWriter.AppendEscAttr(sb, f.symFont);
+            sb.Append("\"/>");
+        }
+        if (hlinkRid.Length > 0) {
+            sb.Append("<a:hlinkClick r:id=\"");
+            PptxWriter.AppendEscAttr(sb, hlinkRid);
             sb.Append("\"/>");
         }
         if (afterXml.Length > 0) { sb.Append(afterXml); }
@@ -1491,7 +1498,8 @@ public partial class PptxWriter {
         if (this.presRef == null) {
             if (pres == null || pres.FindImage(imagePath) == null) { return ""; }
         } else if (!this.HasImage(imagePath)) { return ""; }
-        string next = "rId" + (this.slideImagePathOrder.Count + this.slideChartOrder.Count + 2).ToString();   // rId1 = 布局
+        int linkCnt = this.slideLinkUrls != null ? this.slideLinkUrls.Count : 0;
+        string next = "rId" + (this.slideImagePathOrder.Count + this.slideChartOrder.Count + linkCnt + 2).ToString();   // rId1 = 布局
         this.slideImageRids.Add(imagePath, next);
         this.slideImagePathOrder.Add(imagePath);
         return next;
@@ -1528,15 +1536,32 @@ public partial class PptxWriter {
         else { this.slideChartOrder.Clear(); }
         if (this.slideChartRids == null) { this.slideChartRids = new Dictionary<PptChart, string>(); }
         else { this.slideChartRids.Clear(); }
+        if (this.slideLinkRids == null) { this.slideLinkRids = new Dictionary<string, string>(); }
+        else { this.slideLinkRids.Clear(); }
+        if (this.slideLinkUrls == null) { this.slideLinkUrls = new List<string>(); }
+        else { this.slideLinkUrls.Clear(); }
         this.slideAudioPath = "";
         this.slideAudioRid = "";
+    }
+
+    private string AllocSlideLinkRid(string url) {
+        if (url == null || url.Length == 0) { return ""; }
+        if (this.slideLinkRids == null) { this.BeginSlideRids(); }
+        string rid = "";
+        if (this.slideLinkRids.TryGetValue(url, out rid) && rid.Length > 0) { return rid; }
+        int offset = this.slideImagePathOrder.Count + this.slideChartOrder.Count + (this.slideAudioRid.Length > 0 ? 1 : 0) + this.slideLinkUrls.Count + 2;
+        string next = "rId" + offset.ToString();
+        this.slideLinkRids[url] = next;
+        this.slideLinkUrls.Add(url);
+        return next;
     }
 
     private string RidForAudio(string wavPath) {
         if (this.slideAudioRid.Length > 0 && this.slideAudioPath == wavPath) {
             return this.slideAudioRid;
         }
-        int offset = this.slideImagePathOrder.Count + this.slideChartOrder.Count + 2;
+        int linkCnt = this.slideLinkUrls != null ? this.slideLinkUrls.Count : 0;
+        int offset = this.slideImagePathOrder.Count + this.slideChartOrder.Count + linkCnt + 2;
         string next = "rId" + offset.ToString();
         this.slideAudioPath = wavPath;
         this.slideAudioRid = next;
@@ -2004,9 +2029,19 @@ public partial class PptxWriter {
                 "\" Type=\"" + PptxWriter.RNs() + "/audio\" Target=\"../media/" +
                 PptxWriter.EscAttrV(PptxReader.BaseName(this.slideAudioPath)) + "\"/>");
         }
+        if (this.slideLinkUrls != null) {
+            for (int i = 0; i < this.slideLinkUrls.Count; i = i + 1) {
+                string url = this.slideLinkUrls[i];
+                string hrid = "";
+                if (!this.slideLinkRids.TryGetValue(url, out hrid) || hrid.Length == 0) { continue; }
+                sb.Append("<Relationship Id=\"" + PptxWriter.EscAttrV(hrid) + "\" Type=\"" + PptxWriter.RNs() +
+                    "/hyperlink\" Target=\"" + PptxWriter.EscAttrV(url) + "\" TargetMode=\"External\"/>");
+            }
+        }
         if (notePath != null && notePath.Length > 0) {
+            int linkCnt = this.slideLinkUrls != null ? this.slideLinkUrls.Count : 0;
             int nextRid = 2 + this.slideImagePathOrder.Count + this.slideChartOrder.Count +
-                (this.slideAudioRid.Length > 0 ? 1 : 0);
+                (this.slideAudioRid.Length > 0 ? 1 : 0) + linkCnt;
             sb.Append("<Relationship Id=\"rId" + nextRid.ToString() + "\" Type=\"" + PptxWriter.RNs() +
                 "/notesSlide\" Target=\"../notesSlides/" + PptxWriter.EscAttrV(PptxReader.BaseName(notePath)) + "\"/>");
         }

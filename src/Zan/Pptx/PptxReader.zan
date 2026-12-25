@@ -49,6 +49,7 @@ public partial class PptxReader {
     private Presentation curPres;
     private Dictionary<string, string> curClrMap;
     private Dictionary<string, int> curThemeColors;
+    private Dictionary<string, PptRel> curRelMap;
     // 母版/布局背景色缓存（路径/id → resolvedBgColor）。
     private Dictionary<long, Argb> masterBgColors;
     private Dictionary<long, Argb> layoutBgColors;
@@ -764,6 +765,9 @@ public partial class PptxReader {
 
     // spTree 遍历。relMap 可空（母版/布局的形状树里不会有图片引用——传 null）。
     public void ParseShapeTree(XmlNode spTree, List<PptShape> shapes, Dictionary<string, PptRel> relMap, Presentation pres) {
+        Dictionary<string, PptRel> prevRelMap = this.curRelMap;
+        this.curRelMap = relMap;
+        try {
         List<XmlNode> kids = spTree.ElementChildren();
         for (int i = 0; i < kids.Count; i = i + 1) {
             XmlNode n = kids[i];
@@ -841,6 +845,9 @@ public partial class PptxReader {
                 shapes.Add(raw2);
                 this.Warn("spTree: 未建模子元素 <" + ln + "> 按原文保留");
             }
+        }
+        } finally {
+            this.curRelMap = prevRelMap;
         }
     }
 
@@ -1763,6 +1770,20 @@ public partial class PptxReader {
                 if (owner != null) {
                     if (midSb == null) { midSb = new StringBuilder(); }
                     midSb.Append(PptxReader.RawXml(n));
+                }
+            } else if (ln == "hlinkClick") {
+                string hrid = n.AttrOr("id", "");
+                bool resolvedLink = false;
+                if (owner != null && hrid.Length > 0 && this.curRelMap != null) {
+                    PptRel hrel;
+                    if (this.curRelMap.TryGetValue(hrid, out hrel) && hrel != null && hrel.target != null && hrel.target.Length > 0) {
+                        owner.hyperlinkUrl = hrel.target;
+                        resolvedLink = true;
+                    }
+                }
+                if (!resolvedLink && owner != null) {
+                    if (afterSb == null) { afterSb = new StringBuilder(); }
+                    afterSb.Append(PptxReader.RawXml(n));
                 }
             } else {
                 // cs/sym/超链接/rtl/extLst 等：原文保留（ea 之后）。

@@ -43,6 +43,8 @@ public partial class PptxWriter {
     private List<string> slideImagePathOrder;
     private List<PptChart> slideChartOrder;
     private Dictionary<PptChart, string> slideChartRids;
+    private Dictionary<string, string> slideLinkRids;
+    private List<string> slideLinkUrls;
     // 只在一次 Save 中有效。按对象查图表，按登记顺序写内容类型。
     private Dictionary<PptChart, string> chartPathByObject;
     private Dictionary<string, bool> imagePaths;
@@ -92,6 +94,8 @@ public partial class PptxWriter {
             this.slideImagePathOrder = null;
             this.slideChartOrder = null;
             this.slideChartRids = null;
+            this.slideLinkRids = null;
+            this.slideLinkUrls = null;
             this.soundPaths = null;
             this.soundDatas = null;
             this.slideAudioPath = "";
@@ -482,9 +486,10 @@ public partial class PptxWriter {
             if (layPath.Length > 0) {
                 sNeeds.Add(new PptRelNeed("slideLayout", layPath, true));
             }
-            // 图片关系：模型里用到的媒体（按形状顺序，去重）。
+            // 图片与超链接关系：模型里用到的媒体与外部超链接（按形状顺序，去重）。
             this.BeginSlideRids();
             this.CollectSlideImages(s.shapes, sNeeds);
+            this.CollectSlideHyperlinks(s.shapes, sNeeds);
             if (dirtyNotePaths[i].Length > 0) {
                 sNeeds.Add(new PptRelNeed("notesSlide", dirtyNotePaths[i], true));
             }
@@ -534,6 +539,8 @@ public partial class PptxWriter {
                 } else if (sNeeds[k].type == "audio" && slideWavPath.Length > 0 && sNeeds[k].target == slideWavPath) {
                     this.slideAudioPath = slideWavPath;
                     this.slideAudioRid = sNeeds[k].assigned;
+                } else if (sNeeds[k].type == "hyperlink") {
+                    this.slideLinkRids[sNeeds[k].target] = sNeeds[k].assigned;
                 }
             }
             entries.Add(new ZipEntry(sPath, Encoding.GetBytes(
@@ -727,6 +734,35 @@ public partial class PptxWriter {
         }
     }
 
+    private void CollectSlideHyperlinks(List<PptShape> shapes, List<PptRelNeed> needs) {
+        if (shapes == null) { return; }
+        for (int i = 0; i < shapes.Count; i = i + 1) {
+            PptShape sh = shapes[i];
+            if (sh == null) { continue; }
+            if (sh.txBody != null && sh.txBody.paras != null) {
+                for (int pi = 0; pi < sh.txBody.paras.Count; pi = pi + 1) {
+                    PptParagraph para = sh.txBody.paras[pi];
+                    if (para == null || para.runs == null) { continue; }
+                    for (int ri = 0; ri < para.runs.Count; ri = ri + 1) {
+                        PptRun r = para.runs[ri];
+                        if (r != null && r.hyperlinkUrl != null && r.hyperlinkUrl.Length > 0 && !this.slideLinkRids.ContainsKey(r.hyperlinkUrl)) {
+                            this.slideLinkRids.Add(r.hyperlinkUrl, "");
+                            this.slideLinkUrls.Add(r.hyperlinkUrl);
+                            PptRelNeed hn = new PptRelNeed("hyperlink", r.hyperlinkUrl, false);
+                            hn.external = true;
+                            needs.Add(hn);
+                        }
+                    }
+                }
+            }
+            PptRawShape raw = sh as PptRawShape;
+            if (raw != null) { this.CollectSlideHyperlinks(raw.expandedShapes, needs); }
+            if (sh.groupChildren != null && sh.groupChildren.Count > 0) {
+                this.CollectSlideHyperlinks(sh.groupChildren, needs);
+            }
+        }
+    }
+
     // ---- 透传路径的 XML / rels 生成 ----
 
     private static bool ReserveSingleton(List<PptRelNeed> needs, OoxmlRelEntry rel) {
@@ -745,7 +781,7 @@ public partial class PptxWriter {
         bool claimed = false;
         for (int k = 0; k < needs.Count; k = k + 1) {
             PptRelNeed need = needs[k];
-            if (need.assigned.Length > 0 || need.external || need.type != rel.tail || need.target != resolved) { continue; }
+            if (need.assigned.Length > 0 || need.external != (rel.mode == "External") || need.type != rel.tail || need.target != resolved) { continue; }
             need.id = rel.id;
             need.assigned = rel.id;
             claimed = true;
