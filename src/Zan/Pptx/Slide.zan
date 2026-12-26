@@ -210,7 +210,7 @@ public class Slide {
         return 0 - 1;
     }
 
-    public PptAnimation FindAnimationForShapeId(int spid) {
+    public PptAnimation? FindAnimationForShapeId(int spid) {
         if (this.animations == null || spid <= 0) { return null; }
         for (int i = 0; i < this.animations.Count; i = i + 1) {
             PptAnimation a = this.animations[i];
@@ -219,11 +219,11 @@ public class Slide {
         return null;
     }
 
-    public PptAnimation AddAnimation(int shapeIdx, string effect, string trigger, int durationMs) {
+    public PptAnimation? AddAnimation(int shapeIdx, string effect, string trigger, int durationMs) {
         int spid = this.EnsureShapeId(shapeIdx);
         if (spid <= 0) { return null; }
         if (this.animations == null) { this.animations = new List<PptAnimation>(); }
-        PptAnimation existing = this.FindAnimationForShapeId(spid);
+        PptAnimation? existing = this.FindAnimationForShapeId(spid);
         if (existing != null) {
             existing.effect = PptAnimation.NormalizeEffect(effect);
             existing.trigger = PptAnimation.NormalizeTrigger(trigger);

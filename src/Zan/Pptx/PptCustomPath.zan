@@ -43,13 +43,13 @@ public class PptCustomPath {
         return dst;
     }
 
-    static bool ParsePt(XmlNode ptNode, out double px, out double py) {
+    static bool ParsePt(XmlNode? ptNode, out double px, out double py) {
         px = 0.0;
         py = 0.0;
         if (ptNode == null) { return false; }
-        string sx = ptNode.Attr("x");
+        string? sx = ptNode.Attr("x");
         if (sx == null) { return false; }
-        string sy = ptNode.Attr("y");
+        string? sy = ptNode.Attr("y");
         if (sy == null) { return false; }
         long vx = 0;
         long vy = 0;
@@ -60,8 +60,8 @@ public class PptCustomPath {
         return true;
     }
 
-    static XmlNode FirstPtChild(XmlNode cmd) {
-        List<XmlNode> kids = cmd.children;
+    static XmlNode? FirstPtChild(XmlNode cmd) {
+        List<XmlNode>? kids = cmd.children;
         if (kids == null) { return null; }
         for (int i = 0; i < kids.Count; i = i + 1) {
             XmlNode c = kids[i];
@@ -72,10 +72,10 @@ public class PptCustomPath {
         return null;
     }
 
-    static bool FirstTwoPts(XmlNode cmd, out XmlNode p0, out XmlNode p1) {
+    static bool FirstTwoPts(XmlNode cmd, out XmlNode? p0, out XmlNode? p1) {
         p0 = null;
         p1 = null;
-        List<XmlNode> kids = cmd.children;
+        List<XmlNode>? kids = cmd.children;
         if (kids == null) { return false; }
         int found = 0;
         for (int i = 0; i < kids.Count; i = i + 1) {
@@ -88,11 +88,11 @@ public class PptCustomPath {
         return false;
     }
 
-    static bool FirstThreePts(XmlNode cmd, out XmlNode p0, out XmlNode p1, out XmlNode p2) {
+    static bool FirstThreePts(XmlNode cmd, out XmlNode? p0, out XmlNode? p1, out XmlNode? p2) {
         p0 = null;
         p1 = null;
         p2 = null;
-        List<XmlNode> kids = cmd.children;
+        List<XmlNode>? kids = cmd.children;
         if (kids == null) { return false; }
         int found = 0;
         for (int i = 0; i < kids.Count; i = i + 1) {
@@ -124,9 +124,10 @@ public class PptCustomPath {
     public static List<PptCustomPath> ParseFromXml(XmlNode custGeomNode, double fallbackW, double fallbackH) {
         List<PptCustomPath> result = new List<PptCustomPath>();
         if (custGeomNode == null) { return result; }
-        XmlNode pathLst = custGeomNode.Element("pathLst");
-        if (pathLst == null || pathLst.children == null) { return result; }
-        List<XmlNode> lstKids = pathLst.children;
+        XmlNode? pathLst = custGeomNode.Element("pathLst");
+        if (pathLst == null) { return result; }
+        List<XmlNode>? lstKids = pathLst.children;
+        if (lstKids == null) { return result; }
         List<PptCustomPath> localPaths = new List<PptCustomPath>(4);
 
         for (int pi = 0; pi < lstKids.Count; pi = pi + 1) {
@@ -135,27 +136,27 @@ public class PptCustomPath {
 
             long rawW = 0;
             long rawH = 0;
-            string wStr = pn.Attr("w");
+            string? wStr = pn.Attr("w");
             if (wStr != null) { PptxXml.TryParseLong(wStr, out rawW); }
-            string hStr = pn.Attr("h");
+            string? hStr = pn.Attr("h");
             if (hStr != null) { PptxXml.TryParseLong(hStr, out rawH); }
             double sx = PixelScale(rawW, fallbackW);
             double sy = PixelScale(rawH, fallbackH);
-            string fillAttr = pn.Attr("fill");
-            string strokeAttr = pn.Attr("stroke");
+            string? fillAttr = pn.Attr("fill");
+            string? strokeAttr = pn.Attr("stroke");
             bool noFill = fillAttr != null && fillAttr == "none";
             bool noStroke = strokeAttr != null && (strokeAttr == "0" || strokeAttr == "false");
 
             localPaths.Clear();
-            PptCustomPath cur = null;
+            PptCustomPath? cur = null;
             double curX = 0.0;
             double curY = 0.0;
             double maxX = 0.0;
             double maxY = 0.0;
 
-            List<XmlNode> cmds = pn.children;
-            int cmdCount = cmds != null ? cmds.Count : 0;
-            for (int ci = 0; ci < cmdCount; ci = ci + 1) {
+            List<XmlNode>? cmds = pn.children;
+            if (cmds != null) {
+            for (int ci = 0; ci < cmds.Count; ci = ci + 1) {
                 XmlNode cmd = cmds[ci];
                 if (cmd.kind != 0) { continue; }
                 string qn = cmd.name;
@@ -194,7 +195,7 @@ public class PptCustomPath {
                     }
                 } else if (XmlNode.MatchesLocal(qn, "cubicBezTo")) {
                     if (cur == null) { continue; }
-                    XmlNode pt0 = null; XmlNode pt1 = null; XmlNode pt2 = null;
+                    XmlNode? pt0 = null; XmlNode? pt1 = null; XmlNode? pt2 = null;
                     if (PptCustomPath.FirstThreePts(cmd, out pt0, out pt1, out pt2)) {
                         double x1 = 0.0; double y1 = 0.0;
                         double x2 = 0.0; double y2 = 0.0;
@@ -226,7 +227,7 @@ public class PptCustomPath {
                     }
                 } else if (XmlNode.MatchesLocal(qn, "quadBezTo")) {
                     if (cur == null) { continue; }
-                    XmlNode pt0 = null; XmlNode pt1 = null;
+                    XmlNode? pt0 = null; XmlNode? pt1 = null;
                     if (PptCustomPath.FirstTwoPts(cmd, out pt0, out pt1)) {
                         double x1 = 0.0; double y1 = 0.0;
                         double x2 = 0.0; double y2 = 0.0;
@@ -257,10 +258,10 @@ public class PptCustomPath {
                 } else if (XmlNode.MatchesLocal(qn, "arcTo")) {
                     if (cur == null) { continue; }
                     long wRL = 0; long hRL = 0; long stL = 0; long swL = 0;
-                    string wrS = cmd.Attr("wR");
-                    string hrS = cmd.Attr("hR");
-                    string stS = cmd.Attr("stAng");
-                    string swS = cmd.Attr("swAng");
+                    string? wrS = cmd.Attr("wR");
+                    string? hrS = cmd.Attr("hR");
+                    string? stS = cmd.Attr("stAng");
+                    string? swS = cmd.Attr("swAng");
                     if ((wrS == null || PptxXml.TryParseLong(wrS, out wRL))
                         && (hrS == null || PptxXml.TryParseLong(hrS, out hRL))
                         && (stS == null || PptxXml.TryParseLong(stS, out stL))
@@ -304,6 +305,7 @@ public class PptCustomPath {
                         cur = null;
                     }
                 }
+            }
             }
             if (cur != null && cur.xs.Count >= 2) {
                 localPaths.Add(cur);

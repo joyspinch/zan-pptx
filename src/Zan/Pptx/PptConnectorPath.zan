@@ -23,7 +23,7 @@ public class PptConnectorPath {
         if (xml == null || xml == "") { return g; }
         try {
             XmlDocument doc = XmlDocument.Parse("<a:avLst xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\">" + xml + "</a:avLst>");
-            XmlNode root = doc.RootElement();
+            XmlNode? root = doc.RootElement();
             if (root == null) { return g; }
             List<XmlNode> nodes = root.Elements("gd");
             for (int j = 0; j < nodes.Count; j++) {

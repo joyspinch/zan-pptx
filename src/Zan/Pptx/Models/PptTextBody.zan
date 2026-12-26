@@ -44,7 +44,7 @@ public class PptTextBody {
     // normAutofit 行距缩减比例（千分之一百分点，如 15000=缩减 15%；0=未设置）。
     public int lnSpcReduction;
     // 文本体级样式表（a:lstStyle 下的 lvl1pPr..lvl9pPr；null=未设置）。
-    public List<PptTxStyleLevel> lstLevels;
+    public List<PptTxStyleLevel>? lstLevels;
     // 有序段落序列。
     public List<PptParagraph> paras;
     // 未建模原文留存（W10b）：bodyPrAttrs = a:bodyPr 里除已建模属性之外的属性串；
@@ -86,11 +86,12 @@ public class PptTextBody {
         this.bodyPrXml = "";
     }
 
-    public PptTxStyleLevel LstLevelAt(int lvl) {
-        if (this.lstLevels == null || this.lstLevels.Count == 0) { return null; }
+    public PptTxStyleLevel? LstLevelAt(int lvl) {
+        List<PptTxStyleLevel>? lvls = this.lstLevels;
+        if (lvls == null || lvls.Count == 0) { return null; }
         int idx = lvl < 0 ? 0 : (lvl > 8 ? 8 : lvl);
-        if (idx < this.lstLevels.Count && this.lstLevels[idx] != null && this.lstLevels[idx].defined) {
-            return this.lstLevels[idx];
+        if (idx < lvls.Count && lvls[idx] != null && lvls[idx].defined) {
+            return lvls[idx];
         }
         return null;
     }

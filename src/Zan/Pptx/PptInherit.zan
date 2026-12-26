@@ -16,29 +16,32 @@ public class PptInherit {
     //   1) type 与 idx 均指定时先做双维度精确匹配；
     //   2) 指定 idx >= 0 时匹配同 idx（且 type 兼容）；
     //   3) 指定 type 非空且未按 idx 命中时匹配同 type（优先无 idx 槽，再退回任意 idx）。
-    public static PptShape FindPh(List<PptShape> shapes, string type, int idx) {
+    public static PptShape? FindPh(List<PptShape> shapes, string type, int idx) {
         if (shapes == null) { return null; }
         bool hasType = type != null && type.Length > 0;
         if (hasType && idx >= 0) {
             for (int i = 0; i < shapes.Count; i = i + 1) {
                 PptShape c = shapes[i];
-                if (c.ph != null && c.ph.type == type && c.ph.idx == idx) { return c; }
+                PptPhRef? cph = c.ph;
+                if (cph != null && cph.type == type && cph.idx == idx) { return c; }
             }
         }
         if (idx >= 0) {
             for (int i = 0; i < shapes.Count; i = i + 1) {
                 PptShape c = shapes[i];
-                if (c.ph == null || c.ph.idx != idx) { continue; }
-                if (!PptInherit.DimMatch(c.ph.type, type)) { continue; }
+                PptPhRef? cph = c.ph;
+                if (cph == null || cph.idx != idx) { continue; }
+                if (!PptInherit.DimMatch(cph.type, type)) { continue; }
                 return c;
             }
         }
         if (hasType) {
-            PptShape fallback = null;
+            PptShape? fallback = null;
             for (int i = 0; i < shapes.Count; i = i + 1) {
                 PptShape c = shapes[i];
-                if (c.ph == null || c.ph.type != type) { continue; }
-                if (c.ph.idx < 0) { return c; }
+                PptPhRef? cph = c.ph;
+                if (cph == null || cph.type != type) { continue; }
+                if (cph.idx < 0) { return c; }
                 if (fallback == null) { fallback = c; }
             }
             if (fallback != null) { return fallback; }
@@ -59,13 +62,13 @@ public class PptInherit {
     }
 
     // slide 关联的布局（可空；layoutId < 0 = 未关联，严格返回 null——不静默兜底）。
-    public static PptSlideLayout FindLayoutOfSlide(Presentation pres, Slide? slide) {
+    public static PptSlideLayout? FindLayoutOfSlide(Presentation pres, Slide? slide) {
         if (pres == null || slide == null || slide.layoutId < 0) { return null; }
         return pres.FindLayout(slide.layoutId);
     }
 
     // 布局所属母版（可空）：先看布局的 masterId，悬空时按母版 layoutIds 表反查。
-    public static PptSlideMaster FindMasterOfLayout(Presentation pres, PptSlideLayout layout) {
+    public static PptSlideMaster? FindMasterOfLayout(Presentation pres, PptSlideLayout? layout) {
         if (pres == null || layout == null) { return null; }
         if (layout.masterId >= 0) { return pres.FindMaster(layout.masterId); }
         for (int i = 0; i < pres.masters.Count; i = i + 1) {
@@ -79,10 +82,10 @@ public class PptInherit {
 
     // 有效配色映射表：master.clrMap（回退 pres.masterClrMap）→ layout.clrMapOvr → slide.clrMapOvr。
     // 供 UI（PresShell）与 PDF（PptxPdfExporter）共用，确保带 p:clrMapOvr 的幻灯片着色一致。
-    public static Dictionary<string, string> EffectiveClrMap(Presentation pres, Slide? slide) {
+    public static Dictionary<string, string>? EffectiveClrMap(Presentation pres, Slide? slide) {
         if (pres == null) { return null; }
-        PptSlideLayout lay = slide != null ? PptInherit.FindLayoutOfSlide(pres, slide) : null;
-        PptSlideMaster mst = lay != null ? PptInherit.FindMasterOfLayout(pres, lay)
+        PptSlideLayout? lay = slide != null ? PptInherit.FindLayoutOfSlide(pres, slide) : null;
+        PptSlideMaster? mst = lay != null ? PptInherit.FindMasterOfLayout(pres, lay)
             : (pres.masters.Count > 0 ? pres.masters[0] : null);
         Dictionary<string, string> baseMap = (mst != null && mst.clrMap != null && mst.clrMap.Count > 0)
             ? mst.clrMap : pres.masterClrMap;
@@ -93,7 +96,7 @@ public class PptInherit {
         if (!hasLayOvr && !hasSldOvr) { return baseMap; }
         Dictionary<string, string> merged = new Dictionary<string, string>();
         PptInherit.CopyClrMap(baseMap, merged);
-        if (hasLayOvr) { PptInherit.CopyClrMap(lay.clrMapOvr, merged); }
+        if (hasLayOvr && lay != null) { PptInherit.CopyClrMap(lay.clrMapOvr, merged); }
         if (hasSldOvr && slide != null) { PptInherit.CopyClrMap(slide.clrMapOvr, merged); }
         return merged;
     }
@@ -108,59 +111,73 @@ public class PptInherit {
 
     // 有效位置尺寸：自身 xfrm → 布局占位符 xfrm → 母版占位符 xfrm → null。
     // 返回的可能是形状自己的对象（调用方不得就地改）——要改先 Clone。
-    public static PptXfrm EffectiveXfrm(Presentation pres, Slide? slide, PptShape sp) {
+    public static PptXfrm? EffectiveXfrm(Presentation pres, Slide? slide, PptShape? sp) {
         if (sp == null) { return null; }
-        if (sp.xfrm != null) { return sp.xfrm; }
-        if (sp.ph == null) { return null; }
-        PptSlideLayout layout = PptInherit.FindLayoutOfSlide(pres, slide);
+        PptXfrm? sxf = sp.xfrm;
+        if (sxf != null) { return sxf; }
+        PptPhRef? sph = sp.ph;
+        if (sph == null) { return null; }
+        PptSlideLayout? layout = PptInherit.FindLayoutOfSlide(pres, slide);
         if (layout != null) {
-            PptShape lp = PptInherit.FindPh(layout.shapes, sp.ph.type, sp.ph.idx);
-            if (lp != null && lp.xfrm != null) { return lp.xfrm; }
-            PptSlideMaster master = PptInherit.FindMasterOfLayout(pres, layout);
+            PptShape? lp = PptInherit.FindPh(layout.shapes, sph.type, sph.idx);
+            if (lp != null) {
+                PptXfrm? lxf = lp.xfrm;
+                if (lxf != null) { return lxf; }
+            }
+            PptSlideMaster? master = PptInherit.FindMasterOfLayout(pres, layout);
             if (master != null) {
-                string effType = (sp.ph.type != null && sp.ph.type.Length > 0)
-                    ? sp.ph.type : ((lp != null && lp.ph != null) ? lp.ph.type : "");
-                PptShape mp = PptInherit.FindPh(master.shapes, effType, sp.ph.idx);
-                if (mp != null && mp.xfrm != null) { return mp.xfrm; }
+                PptPhRef? lpPh = lp != null ? lp.ph : null;
+                string effType = (sph.type != null && sph.type.Length > 0)
+                    ? sph.type : (lpPh != null ? lpPh.type : "");
+                PptShape? mp = PptInherit.FindPh(master.shapes, effType, sph.idx);
+                if (mp != null) {
+                    PptXfrm? mxf = mp.xfrm;
+                    if (mxf != null) { return mxf; }
+                }
             }
             return null;
         }
         // 无布局关联：直接回退到第一个母版（真实包里 slide 恒有布局关系；
         // 这条只服务手工构造的模型——写侧会对未关联布局记 warning）。
         if (pres.masters.Count > 0) {
-            PptShape mp2 = PptInherit.FindPh(pres.masters[0].shapes, sp.ph.type, sp.ph.idx);
-            if (mp2 != null && mp2.xfrm != null) { return mp2.xfrm; }
+            PptShape? mp2 = PptInherit.FindPh(pres.masters[0].shapes, sph.type, sph.idx);
+            if (mp2 != null) {
+                PptXfrm? mxf2 = mp2.xfrm;
+                if (mxf2 != null) { return mxf2; }
+            }
         }
         return null;
     }
 
     // 有效文本体：自身有文本 → 布局占位符有文本 → 母版占位符有文本 → null。
     // 返回的可能是形状自己的对象（调用方不得就地改段落序列）。
-    public static PptTextBody EffectiveTextBody(Presentation pres, Slide? slide, PptShape sp) {
+    public static PptTextBody? EffectiveTextBody(Presentation pres, Slide? slide, PptShape? sp) {
         if (sp == null) { return null; }
         if (sp.HasText()) { return sp.txBody; }
-        if (sp.ph == null) { return null; }
-        PptSlideLayout layout = PptInherit.FindLayoutOfSlide(pres, slide);
+        PptPhRef? sph = sp.ph;
+        if (sph == null) { return null; }
+        PptSlideLayout? layout = PptInherit.FindLayoutOfSlide(pres, slide);
         if (layout != null) {
-            PptShape lp = PptInherit.FindPh(layout.shapes, sp.ph.type, sp.ph.idx);
+            PptShape? lp = PptInherit.FindPh(layout.shapes, sph.type, sph.idx);
             if (lp != null && lp.HasText()) { return lp.txBody; }
-            PptSlideMaster master = PptInherit.FindMasterOfLayout(pres, layout);
+            PptSlideMaster? master = PptInherit.FindMasterOfLayout(pres, layout);
             if (master != null) {
-                string effType = (sp.ph.type != null && sp.ph.type.Length > 0)
-                    ? sp.ph.type : ((lp != null && lp.ph != null) ? lp.ph.type : "");
-                PptShape mp = PptInherit.FindPh(master.shapes, effType, sp.ph.idx);
+                PptPhRef? lpPh = lp != null ? lp.ph : null;
+                string effType = (sph.type != null && sph.type.Length > 0)
+                    ? sph.type : (lpPh != null ? lpPh.type : "");
+                PptShape? mp = PptInherit.FindPh(master.shapes, effType, sph.idx);
                 if (mp != null && mp.HasText()) { return mp.txBody; }
             }
             return null;
         }
         if (pres.masters.Count > 0) {
-            PptShape mp2 = PptInherit.FindPh(pres.masters[0].shapes, sp.ph.type, sp.ph.idx);
+            PptShape? mp2 = PptInherit.FindPh(pres.masters[0].shapes, sph.type, sph.idx);
             if (mp2 != null && mp2.HasText()) { return mp2.txBody; }
         }
         return null;
     }
 
-    private static void ApplyStyleLevelToPara(PptParaFormat pf, PptTxStyleLevel lv, bool allowBullet) {
+    private static void ApplyStyleLevelToPara(PptParaFormat pf, PptTxStyleLevel? lv, bool allowBullet) {
         if (pf == null || lv == null) { return; }
         PptParaFormat mpf = lv.paraFormat;
         if (mpf == null) { return; }
@@ -174,9 +191,11 @@ public class PptInherit {
         if (pf.eaLnBrk == PptTriState.Inherit && mpf.eaLnBrk != PptTriState.Inherit) { pf.eaLnBrk = mpf.eaLnBrk; }
         if (pf.latinLnBrk == PptTriState.Inherit && mpf.latinLnBrk != PptTriState.Inherit) { pf.latinLnBrk = mpf.latinLnBrk; }
         if (pf.hangingPunct == PptTriState.Inherit && mpf.hangingPunct != PptTriState.Inherit) { pf.hangingPunct = mpf.hangingPunct; }
-        if ((pf.tabPosEmu == null || pf.tabPosEmu.Count == 0) && mpf.tabPosEmu != null && mpf.tabPosEmu.Count > 0) {
-            for (int ti = 0; ti < mpf.tabPosEmu.Count; ti = ti + 1) {
-                pf.AddTabStop(mpf.tabPosEmu[ti], mpf.TabAlgnAt(ti));
+        List<int>? pTabs = pf.tabPosEmu;
+        List<int>? mTabs = mpf.tabPosEmu;
+        if ((pTabs == null || pTabs.Count == 0) && mTabs != null && mTabs.Count > 0) {
+            for (int ti = 0; ti < mTabs.Count; ti = ti + 1) {
+                pf.AddTabStop(mTabs[ti], mpf.TabAlgnAt(ti));
             }
         }
         if (pf.lnSpcPct == 0 && pf.lnSpcPts == 0) {
@@ -220,7 +239,7 @@ public class PptInherit {
         }
     }
 
-    private static void ApplyStyleLevelToRun(PptRunFormat rf, PptTxStyleLevel lv) {
+    private static void ApplyStyleLevelToRun(PptRunFormat rf, PptTxStyleLevel? lv) {
         if (rf == null || lv == null) { return; }
         PptRunFormat mrf = lv.runFormat;
         if (mrf == null) { return; }
@@ -265,33 +284,35 @@ public class PptInherit {
     // 渲染专用有效文本体：在 EffectiveTextBody 基础上按
     // 形状 lstStyle → 布局占位符 lstStyle → 母版占位符 lstStyle → 母版 p:txStyles（title/body/other）
     // 级联补齐缺省字号/粗斜体/主题色/字体/对齐/缩进/段距/项目符号。原始模型不被就地修改，透传写回零污染。
-    public static PptTextBody ResolveEffectiveTextBody(Presentation pres, Slide? slide, PptShape sp) {
-        PptTextBody raw = PptInherit.EffectiveTextBody(pres, slide, sp);
+    public static PptTextBody? ResolveEffectiveTextBody(Presentation pres, Slide? slide, PptShape? sp) {
+        PptTextBody? raw = PptInherit.EffectiveTextBody(pres, slide, sp);
         if (raw == null || pres == null || raw.paras == null || raw.paras.Count == 0) { return raw; }
-        PptSlideLayout lay = slide != null ? PptInherit.FindLayoutOfSlide(pres, slide) : null;
-        PptSlideMaster mst = lay != null ? PptInherit.FindMasterOfLayout(pres, lay)
+        PptSlideLayout? lay = slide != null ? PptInherit.FindLayoutOfSlide(pres, slide) : null;
+        PptSlideMaster? mst = lay != null ? PptInherit.FindMasterOfLayout(pres, lay)
             : (pres.masters.Count > 0 ? pres.masters[0] : null);
 
-        PptShape layPh = null;
-        PptShape mstPh = null;
+        PptShape? layPh = null;
+        PptShape? mstPh = null;
         string phType = "";
-        if (sp.ph != null) {
+        PptPhRef? spPh = sp != null ? sp.ph : null;
+        if (spPh != null) {
             if (lay != null) {
-                layPh = PptInherit.FindPh(lay.shapes, sp.ph.type, sp.ph.idx);
+                layPh = PptInherit.FindPh(lay.shapes, spPh.type, spPh.idx);
             }
-            if (sp.ph.type != null && sp.ph.type.Length > 0) {
-                phType = sp.ph.type;
-            } else if (layPh != null && layPh.ph != null && layPh.ph.type != null) {
-                phType = layPh.ph.type;
+            PptPhRef? layPhRef = layPh != null ? layPh.ph : null;
+            if (spPh.type != null && spPh.type.Length > 0) {
+                phType = spPh.type;
+            } else if (layPhRef != null && layPhRef.type != null) {
+                phType = layPhRef.type;
             }
             if (mst != null) {
-                mstPh = PptInherit.FindPh(mst.shapes, phType, sp.ph.idx);
+                mstPh = PptInherit.FindPh(mst.shapes, phType, spPh.idx);
             }
         }
 
         bool hasMstTxStyles = mst != null && mst.txStyles != null && mst.txStyles.hasAny;
-        PptTextBody layTb = layPh != null ? layPh.txBody : null;
-        PptTextBody mstPhTb = mstPh != null ? mstPh.txBody : null;
+        PptTextBody? layTb = layPh != null ? layPh.txBody : null;
+        PptTextBody? mstPhTb = mstPh != null ? mstPh.txBody : null;
         bool hasShapeLst = raw.lstLevels != null;
         bool hasLayLst = layTb != null && layTb.lstLevels != null;
         bool hasMstPhLst = mstPhTb != null && mstPhTb.lstLevels != null;
@@ -324,16 +345,16 @@ public class PptInherit {
         res.bodyPrAttrs = raw.bodyPrAttrs;
         res.bodyPrXml = raw.bodyPrXml;
         res.lstStyleXml = raw.lstStyleXml;
-        bool isPh = sp.ph != null;
+        bool isPh = spPh != null;
         for (int pi = 0; pi < raw.paras.Count; pi = pi + 1) {
             PptParagraph spPara = raw.paras[pi];
             PptParagraph np = new PptParagraph();
             PptParaFormat pf = spPara.paraFormat.Clone();
             int lvl = pf.lvl;
-            PptTxStyleLevel lvShape = hasShapeLst ? raw.LstLevelAt(lvl) : null;
-            PptTxStyleLevel lvLay = hasLayLst ? layTb.LstLevelAt(lvl) : null;
-            PptTxStyleLevel lvMstPh = hasMstPhLst ? mstPhTb.LstLevelAt(lvl) : null;
-            PptTxStyleLevel lvMst = hasMstTxStyles ? mst.txStyles.LevelFor(phType, lvl) : null;
+            PptTxStyleLevel? lvShape = hasShapeLst ? raw.LstLevelAt(lvl) : null;
+            PptTxStyleLevel? lvLay = (hasLayLst && layTb != null) ? layTb.LstLevelAt(lvl) : null;
+            PptTxStyleLevel? lvMstPh = (hasMstPhLst && mstPhTb != null) ? mstPhTb.LstLevelAt(lvl) : null;
+            PptTxStyleLevel? lvMst = (hasMstTxStyles && mst != null && mst.txStyles != null) ? mst.txStyles.LevelFor(phType, lvl) : null;
 
             PptInherit.ApplyStyleLevelToPara(pf, lvShape, true);
             PptInherit.ApplyStyleLevelToPara(pf, lvLay, isPh);

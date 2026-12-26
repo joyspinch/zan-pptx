@@ -20,13 +20,13 @@ public class PptShape {
     // 是否文本框（p:cNvSpPr txBox="1"）。
     public bool isTextBox;
     // 占位符引用（null = 非占位符）。
-    public PptPhRef ph;
+    public PptPhRef? ph;
     // 位置尺寸（null = 未设，占位符两级回退）。
-    public PptXfrm xfrm;
+    public PptXfrm? xfrm;
     // 预设几何原文（"" = 未设）。
     public string prstGeom;
     // 文本体（null = 无）。
-    public PptTextBody txBody;
+    public PptTextBody? txBody;
     // 未建模原文留存（W10b）：styleXml = p:style（主题样式引用，schema 位在
     // spPr 之后 txBody 之前）；rawXml = 其余未建模子元素（p:extLst，末位）；
     // spPrExtra = p:spPr 里除 xfrm/prstGeom 之外的子元素（填充/线条/效果/3D）。
@@ -80,7 +80,7 @@ public class PptShape {
     public bool isConnector;
     public List<PptShape> groupChildren;
     // 自定义几何路径（a:custGeom 解析出的归一化多边形/折线子路径；null=无）。
-    public List<PptCustomPath> customPaths;
+    public List<PptCustomPath>? customPaths;
     // 形状级点击超链接（p:cNvPr/a:hlinkClick：外部 URL 或内部幻灯片跳转 0-based 索引，-1=无）。
     public string hyperlinkUrl;
     public int hyperlinkSlideIndex;
@@ -178,8 +178,9 @@ public class PptShape {
 
     // 是否有任何文本内容（txBody 存在且至少一个段落）。
     public bool HasText() {
-        if (this.txBody == null) { return false; }
-        return this.txBody.paras.Count > 0;
+        PptTextBody? tb = this.txBody;
+        if (tb == null) { return false; }
+        return tb.paras.Count > 0;
     }
 
     public void ClearXfrm() {
@@ -391,7 +392,7 @@ public class PptTable : PptShape {
         return 0;
     }
 
-    public PptTableCell CellAt(int r, int c) {
+    public PptTableCell? CellAt(int r, int c) {
         if (r < 0 || r >= this.rows.Count) { return null; }
         PptTableRow row = this.rows[r];
         if (c < 0 || c >= row.cells.Count) { return null; }

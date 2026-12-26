@@ -29,10 +29,10 @@ namespace Zan.Pptx;
 // 已知边界：多母版折叠为第一个（其余布局全部挂到它，警告）；无 data 的媒体
 // 条目跳过（警告）；图片 imagePath 未登记的形状丢弃（警告）。
 public partial class PptxWriter {
-    private static string[] s_byteHex256 = null;
+    private static string[] s_byteHex256 = new string[0];
 
     private static string[] EnsureByteHex256() {
-        if (PptxWriter.s_byteHex256 != null) { return PptxWriter.s_byteHex256; }
+        if (PptxWriter.s_byteHex256.Length == 256) { return PptxWriter.s_byteHex256; }
         string[] t = new string[256];
         byte[] buf = new byte[2];
         for (int i = 0; i < 256; i = i + 1) {
@@ -170,18 +170,19 @@ public partial class PptxWriter {
         }
         if (!hasXfrm && !hasGeom && mergedExtra.Length == 0) { return false; }
         sb.Append("<p:spPr>");
-        if (hasXfrm) {
+        PptXfrm? sxf = s.xfrm;
+        if (sxf != null) {
             string xfAttrs = "";
             if (rawOn) {
-                xfAttrs = s.xfrm.attrs;
-            } else if (s.xfrm.attrs.Length > 0 && (s.xfrm.attrs.Contains("rot=") || s.xfrm.attrs.Contains("flipH=") || s.xfrm.attrs.Contains("flipV="))) {
-                xfAttrs = s.xfrm.attrs;
+                xfAttrs = sxf.attrs;
+            } else if (sxf.attrs.Length > 0 && (sxf.attrs.Contains("rot=") || sxf.attrs.Contains("flipH=") || sxf.attrs.Contains("flipV="))) {
+                xfAttrs = sxf.attrs;
             }
             sb.Append("<a:xfrm");
             if (xfAttrs.Length > 0) { sb.Append(xfAttrs); }
-            sb.Append("><a:off x=\"").Append(s.xfrm.x).Append("\" y=\"").Append(s.xfrm.y)
-                .Append("\"/><a:ext cx=\"").Append(s.xfrm.cx).Append("\" cy=\"").Append(s.xfrm.cy).Append("\"/>");
-            if (rawOn && s.xfrm.extraXml.Length > 0) { sb.Append(s.xfrm.extraXml); }
+            sb.Append("><a:off x=\"").Append(sxf.x).Append("\" y=\"").Append(sxf.y)
+                .Append("\"/><a:ext cx=\"").Append(sxf.cx).Append("\" cy=\"").Append(sxf.cy).Append("\"/>");
+            if (rawOn && sxf.extraXml.Length > 0) { sb.Append(sxf.extraXml); }
             sb.Append("</a:xfrm>");
         }
         if (hasGeom) {
@@ -401,7 +402,7 @@ public partial class PptxWriter {
         try {
             string wrapped = "<root" + PptxWriter.FragmentNsAttrs() + ">" + raw + "</root>";
             XmlDocument doc = XmlDocument.Parse(wrapped);
-            XmlNode root = doc.RootElement();
+            XmlNode? root = doc.RootElement();
             if (root == null) { return; }
             StringBuilder sbBefore = new StringBuilder();
             StringBuilder sbAfter = new StringBuilder();
@@ -469,7 +470,8 @@ public partial class PptxWriter {
         }
         if (attrs.Length > 0) { sb.Append(attrs); }
         bool hasBulletProps = !f.buClr.IsNone() || f.buSzPct > 0 || f.buSzPts > 0 || (f.buFont != null && f.buFont.Length > 0);
-        bool hasTabs = f.tabPosEmu != null && f.tabPosEmu.Count > 0;
+        List<int>? tabPos = f.tabPosEmu;
+        bool hasTabs = tabPos != null && tabPos.Count > 0;
         if (f.lnSpcPct == 0 && f.lnSpcPts == 0 && !f.HasSpcBef() && !f.HasSpcAft()
             && f.bulletKind == 0 && !hasBulletProps && !hasTabs && raw.Length == 0) {
             sb.Append("/>");
@@ -541,10 +543,10 @@ public partial class PptxWriter {
             }
             sb.Append("/>");
         }
-        if (hasTabs) {
+        if (tabPos != null && tabPos.Count > 0) {
             sb.Append("<a:tabLst>");
-            for (int ti = 0; ti < f.tabPosEmu.Count; ti = ti + 1) {
-                int tPos = f.tabPosEmu[ti];
+            for (int ti = 0; ti < tabPos.Count; ti = ti + 1) {
+                int tPos = tabPos[ti];
                 if (tPos <= 0) { continue; }
                 sb.Append("<a:tab pos=\"");
                 sb.Append(tPos);
@@ -753,17 +755,17 @@ public partial class PptxWriter {
             PptShape s = slide.shapes[i];
             if (s == null) { continue; }
             if (s.id > maxId) { maxId = s.id; }
-            PptRawShape raw = s as PptRawShape;
+            PptRawShape? raw = s as PptRawShape;
             if (raw != null && raw.xml != null && raw.xml.Length > 0) {
                 int m = PptxWriter.MaxIdInXml(raw.xml);
                 if (m > maxId) { maxId = m; }
             }
-            PptTable tbl = s as PptTable;
+            PptTable? tbl = s as PptTable;
             if (tbl != null && tbl.rawFrameXml != null && tbl.rawFrameXml.Length > 0) {
                 int m = PptxWriter.MaxIdInXml(tbl.rawFrameXml);
                 if (m > maxId) { maxId = m; }
             }
-            PptChart ch = s as PptChart;
+            PptChart? ch = s as PptChart;
             if (ch != null && ch.rawFrameXml != null && ch.rawFrameXml.Length > 0) {
                 int m = PptxWriter.MaxIdInXml(ch.rawFrameXml);
                 if (m > maxId) { maxId = m; }
@@ -816,7 +818,7 @@ public partial class PptxWriter {
         string wrapped = "<root" + PptxWriter.FragmentNsAttrs() + ">" + xml + "</root>";
         try {
             XmlDocument doc = XmlDocument.Parse(wrapped);
-            XmlNode root = doc.RootElement();
+            XmlNode? root = doc.RootElement();
             if (root == null) { return xml; }
             List<XmlNode> kids = root.ElementChildren();
             StringBuilder sb = new StringBuilder();
@@ -840,7 +842,7 @@ public partial class PptxWriter {
         string wrapped = "<root" + PptxWriter.FragmentNsAttrs() + ">" + xml + "</root>";
         try {
             XmlDocument doc = XmlDocument.Parse(wrapped);
-            XmlNode root = doc.RootElement();
+            XmlNode? root = doc.RootElement();
             if (root == null) { return xml; }
             List<XmlNode> kids = root.ElementChildren();
             StringBuilder sb = new StringBuilder();
@@ -888,7 +890,7 @@ public partial class PptxWriter {
         if (shapes == null) { return res; }
         Dictionary<string, bool> seen = new Dictionary<string, bool>();
         for (int i = 0; i < shapes.Count; i = i + 1) {
-            PptPicture pic = shapes[i] as PptPicture;
+            PptPicture? pic = shapes[i] as PptPicture;
             if (pic == null || pic.imagePath == null || pic.imagePath.Length == 0) { continue; }
             if (!this.HasImage(pic.imagePath)) { continue; }
             if (seen.ContainsKey(pic.imagePath)) { continue; }
@@ -982,12 +984,12 @@ public partial class PptxWriter {
 
     // 母版/布局形状输出：支持 p:sp、p:pic（挂在母版/布局 rels 上）与不透明形状（PptRawShape）。
     private void MasterShapeXml(StringBuilder sb, PptShape s, int autoId, string wherePart) {
-        PptRawShape raw = s as PptRawShape;
+        PptRawShape? raw = s as PptRawShape;
         if (raw != null) {
             sb.Append(raw.xml);
             return;
         }
-        PptPicture pic = s as PptPicture;
+        PptPicture? pic = s as PptPicture;
         if (pic != null) {
             string rid = this.RidForImage(pic.imagePath, this.presRef);
             if (rid.Length == 0) {
@@ -1002,7 +1004,8 @@ public partial class PptxWriter {
             this.BlipFillXml(sb, pic, rid);
             if (!this.SpPrXml(sb, s)) { sb.Append("<p:spPr/>"); }
             if (s.styleXml != null && s.styleXml.Length > 0) { sb.Append(s.styleXml); }
-            if (s.txBody != null) { this.TxBodyXml(sb, s.txBody); }
+            PptTextBody? mTb = s.txBody;
+            if (mTb != null) { this.TxBodyXml(sb, mTb); }
             if (this.RawEnabled()) { sb.Append(s.rawXml); }
             sb.Append("</p:pic>");
             return;
@@ -1020,7 +1023,8 @@ public partial class PptxWriter {
         sb.Append("</p:nvSpPr>");
         if (!this.SpPrXml(sb, s)) { sb.Append("<p:spPr/>"); }
         if (s.styleXml != null && s.styleXml.Length > 0) { sb.Append(s.styleXml); }
-        if (s.txBody != null) { this.TxBodyXml(sb, s.txBody); }
+        PptTextBody? npTb = s.txBody;
+        if (npTb != null) { this.TxBodyXml(sb, npTb); }
         if (this.RawEnabled()) { sb.Append(s.rawXml); }
         sb.Append("</p:sp>");
     }
@@ -1338,12 +1342,12 @@ public partial class PptxWriter {
     // 单形状输出（sp 或 pic）。autoId：分配给本形状的候选 id（无 id 时用，返回 next）。
     // 图片 imagePath 未登记时丢弃形状（警告）。
     public int ShapeXml(StringBuilder sb, PptShape s, int autoId, Presentation pres) {
-        PptRawShape raw = s as PptRawShape;
+        PptRawShape? raw = s as PptRawShape;
         if (raw != null) {
             sb.Append(raw.xml);
             return autoId;
         }
-        PptChart ch = s as PptChart;
+        PptChart? ch = s as PptChart;
         if (ch != null) {
             string crid = this.RidForChart(ch);
             if (crid.Length == 0) { return autoId; }
@@ -1357,7 +1361,7 @@ public partial class PptxWriter {
             this.ChartFrameXml(sb, ch, autoId, crid);
             return autoId + 1;
         }
-        PptTable tbl = s as PptTable;
+        PptTable? tbl = s as PptTable;
         if (tbl != null) {
             if (this.RawEnabled() && !tbl.dirty && tbl.rawFrameXml != null && tbl.rawFrameXml.Length > 0) {
                 sb.Append(tbl.rawFrameXml);
@@ -1366,7 +1370,7 @@ public partial class PptxWriter {
             this.TableFrameXml(sb, tbl, autoId);
             return autoId + 1;
         }
-        PptPicture pic = s as PptPicture;
+        PptPicture? pic = s as PptPicture;
         string rid = "";
         if (pic != null) {
             rid = this.RidForImage(pic.imagePath, pres);
@@ -1382,7 +1386,8 @@ public partial class PptxWriter {
             this.BlipFillXml(sb, pic, rid);
             if (!this.SpPrXml(sb, s)) { sb.Append("<p:spPr/>"); }
             if (s.styleXml != null && s.styleXml.Length > 0) { sb.Append(s.styleXml); }
-            if (s.txBody != null) { this.TxBodyXml(sb, s.txBody); }
+            PptTextBody? pTb = s.txBody;
+            if (pTb != null) { this.TxBodyXml(sb, pTb); }
             if (this.RawEnabled()) { sb.Append(s.rawXml); }
             sb.Append("</p:pic>");
             return autoId + 1;
@@ -1484,21 +1489,24 @@ public partial class PptxWriter {
     // 透传页通常已有图片关系，只有直接按模型登记图片时才需要媒体索引。
     private bool HasImage(string path) {
         if (path == null || path.Length == 0) { return false; }
-        if (this.imagePaths == null) {
-            this.imagePaths = new Dictionary<string, bool>();
-            List<PptImage> images = this.presRef.images;
-            for (int i = 0; i < images.Count; i = i + 1) {
-                string key = images[i].path;
-                if (key != null && key.Length > 0) { this.imagePaths[key] = true; }
+        if (!this.imagePathsBuilt) {
+            this.imagePaths.Clear();
+            Presentation? pr = this.presRef;
+            if (pr != null) {
+                List<PptImage> images = pr.images;
+                for (int i = 0; i < images.Count; i = i + 1) {
+                    string key = images[i].path;
+                    if (key != null && key.Length > 0) { this.imagePaths[key] = true; }
+                }
             }
+            this.imagePathsBuilt = true;
         }
         return this.imagePaths.ContainsKey(path);
     }
 
     // 当前 slide 的图片关系 id（登记于 BeginSlideRids；未登记返回 ""）。
-    private string RidForImage(string imagePath, Presentation pres) {
+    private string RidForImage(string imagePath, Presentation? pres) {
         // ShapeXml 也可独立使用，此时没有保存期间的索引，按调用方的模型查询。
-        if (this.slideImageRids == null) { this.BeginSlideRids(); }
         string rid = "";
         if (this.slideImageRids.TryGetValue(imagePath, out rid)) { return rid; }
         if (this.presRef == null) {
@@ -1575,7 +1583,8 @@ public partial class PptxWriter {
 
     private string AllocSlideJumpRid(int targetSlideIdx) {
         if (targetSlideIdx < 0) { return ""; }
-        if (this.presRef != null && targetSlideIdx >= this.presRef.slides.Count) { return ""; }
+        Presentation? pr = this.presRef;
+        if (pr != null && targetSlideIdx >= pr.slides.Count) { return ""; }
         if (this.slideJumpRids == null) { this.BeginSlideRids(); }
         string rid = "";
         if (this.slideJumpRids.TryGetValue(targetSlideIdx, out rid) && rid.Length > 0) { return rid; }
@@ -1601,7 +1610,8 @@ public partial class PptxWriter {
         for (int i = 0; i < this.soundPaths.Count; i = i + 1) {
             if (this.soundPaths[i] == path) { return path; }
         }
-        if (this.package != null && this.package.HasPart(path)) {
+        PptxPackage? pkg = this.package;
+        if (pkg != null && pkg.HasPart(path)) {
             return path;
         }
         this.soundPaths.Add(path);
@@ -1612,7 +1622,7 @@ public partial class PptxWriter {
     private static string SoundSlug(string kind) {
         if (kind == null || kind.Length == 0) { return "sound"; }
         string low = kind.ToLower();
-        StringBuilder sb = null;
+        StringBuilder? sb = null;
         int chunkStart = 0;
         for (int i = 0; i < low.Length; i = i + 1) {
             int c = low[i] & 255;
@@ -1706,10 +1716,11 @@ public partial class PptxWriter {
 
     private void ChartFrameXml(StringBuilder sb, PptChart ch, int autoId, string rid) {
         int id = ch.id > 0 ? ch.id : autoId;
-        int x = ch.xfrm != null ? ch.xfrm.x : 1143000;
-        int y = ch.xfrm != null ? ch.xfrm.y : 1143000;
-        int cx = ch.xfrm != null ? ch.xfrm.cx : 6858000;
-        int cy = ch.xfrm != null ? ch.xfrm.cy : 4114800;
+        PptXfrm? chxf = ch.xfrm;
+        int x = chxf != null ? chxf.x : 1143000;
+        int y = chxf != null ? chxf.y : 1143000;
+        int cx = chxf != null ? chxf.cx : 6858000;
+        int cy = chxf != null ? chxf.cy : 4114800;
         sb.Append("<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id=\"").Append(id).Append("\" name=\"");
         if (ch.name.Length > 0) {
             PptxWriter.AppendEscAttr(sb, ch.name);
@@ -1718,9 +1729,9 @@ public partial class PptxWriter {
         }
         sb.Append("\"/><p:cNvGraphicFramePr/><p:nvPr/></p:nvGraphicFramePr>");
         string xfAttrs = "";
-        if (ch.xfrm != null && ch.xfrm.attrs != null &&
-            (ch.xfrm.attrs.Contains("rot=") || ch.xfrm.attrs.Contains("flipH=") || ch.xfrm.attrs.Contains("flipV="))) {
-            xfAttrs = " " + ch.xfrm.attrs.Trim();
+        if (chxf != null && chxf.attrs != null &&
+            (chxf.attrs.Contains("rot=") || chxf.attrs.Contains("flipH=") || chxf.attrs.Contains("flipV="))) {
+            xfAttrs = " " + chxf.attrs.Trim();
         }
         sb.Append("<p:xfrm").Append(xfAttrs).Append("><a:off x=\"").Append(x).Append("\" y=\"").Append(y)
             .Append("\"/><a:ext cx=\"").Append(cx).Append("\" cy=\"").Append(cy).Append("\"/></p:xfrm>");
@@ -1757,10 +1768,11 @@ public partial class PptxWriter {
 
     private void TableFrameXml(StringBuilder sb, PptTable tbl, int autoId) {
         int id = tbl.id > 0 ? tbl.id : autoId;
-        int x = tbl.xfrm != null ? tbl.xfrm.x : 1143000;
-        int y = tbl.xfrm != null ? tbl.xfrm.y : 1524000;
-        int cx = tbl.xfrm != null ? tbl.xfrm.cx : 7620000;
-        int cy = tbl.xfrm != null ? tbl.xfrm.cy : 2286000;
+        PptXfrm? tblxf = tbl.xfrm;
+        int x = tblxf != null ? tblxf.x : 1143000;
+        int y = tblxf != null ? tblxf.y : 1524000;
+        int cx = tblxf != null ? tblxf.cx : 7620000;
+        int cy = tblxf != null ? tblxf.cy : 2286000;
         sb.Append("<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id=\"");
         sb.Append(id);
         sb.Append("\" name=\"");
@@ -1805,7 +1817,7 @@ public partial class PptxWriter {
             sb.Append("\"/>");
         }
         sb.Append("</a:tblGrid>");
-        PptTableCell emptyCell = null;
+        PptTableCell? emptyCell = null;
         for (int r = 0; r < tbl.rows.Count; r = r + 1) {
             PptTableRow row = tbl.rows[r];
             int rh = row.heightEmu > 0 ? row.heightEmu : 370840;
@@ -1813,7 +1825,7 @@ public partial class PptxWriter {
             sb.Append(rh);
             sb.Append("\">");
             for (int c = 0; c < cols; c = c + 1) {
-                PptTableCell cell = null;
+                PptTableCell cell;
                 if (c < row.cells.Count) {
                     cell = row.cells[c];
                 } else {
@@ -2169,7 +2181,7 @@ public partial class PptxWriter {
 
     // ---- theme（最小合法集） ----
 
-    private static string ThemeColorHex(Presentation pres, string key, string defHex) {
+    private static string ThemeColorHex(Presentation? pres, string key, string defHex) {
         int val = 0;
         if (pres != null && pres.themeColors != null && pres.themeColors.TryGetValue(key, out val)) {
             return PptxWriter.RgbHex(new Argb(val));
@@ -2177,7 +2189,7 @@ public partial class PptxWriter {
         return defHex;
     }
 
-    private string ThemeXml(Presentation pres) {
+    private string ThemeXml(Presentation? pres) {
         StringBuilder sb = new StringBuilder();
         sb.Append(PptxWriter.Head());
         sb.Append("<a:theme xmlns:a=\"" + PptxWriter.ANs() + "\" name=\"Zan Office Theme\">");

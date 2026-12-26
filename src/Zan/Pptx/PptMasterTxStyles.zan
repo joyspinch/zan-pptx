@@ -22,7 +22,7 @@ public class PptMasterTxStyles {
     }
 
     // 按占位符类型（title/ctrTitle → titleStyle；body/subTitle/obj → bodyStyle；其余 → otherStyle）取级联默认样式。
-    public PptTxStyleLevel LevelFor(string phType, int lvl) {
+    public PptTxStyleLevel? LevelFor(string phType, int lvl) {
         if (!this.hasAny) { return null; }
         int idx = lvl;
         if (idx < 0) { idx = 0; }

@@ -32,7 +32,7 @@ public static class PptChartKind {
 public class PptChartSeries {
     public string name;
     public List<double> values;
-    public List<bool> missing;
+    public List<bool>? missing;
 
     public int color;
     public bool explicitColor;
@@ -47,7 +47,8 @@ public class PptChartSeries {
     }
 
     public bool IsMissing(int index) {
-        return this.missing != null && index >= 0 && index < this.missing.Count && this.missing[index];
+        List<bool>? miss = this.missing;
+        return miss != null && index >= 0 && index < miss.Count && miss[index];
     }
 
     public PptChartSeries() {
@@ -69,11 +70,13 @@ public class PptChartSeries {
 
     public PptChartSeries Clone() {
         PptChartSeries copy = new PptChartSeries(this.name, this.values);
-        if (this.missing != null) {
-            copy.missing = new List<bool>();
-            for (int i = 0; i < this.missing.Count; i = i + 1) {
-                copy.missing.Add(this.missing[i]);
+        List<bool>? miss = this.missing;
+        if (miss != null) {
+            List<bool> cm = new List<bool>();
+            for (int i = 0; i < miss.Count; i = i + 1) {
+                cm.Add(miss[i]);
             }
+            copy.missing = cm;
         }
         copy.color = this.color;
         copy.explicitColor = this.explicitColor;

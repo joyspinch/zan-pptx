@@ -34,13 +34,13 @@ public partial class PptxReader {
 
     private void ParseThemeInto(string themePath, Dictionary<string, int> outColors) {
         if (outColors == null || themePath == null || themePath.Length == 0) { return; }
-        XmlDocument doc = this.TryLoadXml(themePath, false);
+        XmlDocument? doc = this.TryLoadXml(themePath, false);
         if (doc == null) { return; }
-        XmlNode root = doc.RootElement();
+        XmlNode? root = doc.RootElement();
         if (root == null) { return; }
-        XmlNode themeEls = root.Element("themeElements");
+        XmlNode? themeEls = root.Element("themeElements");
         if (themeEls == null) { return; }
-        XmlNode clrScheme = themeEls.Element("clrScheme");
+        XmlNode? clrScheme = themeEls.Element("clrScheme");
         if (clrScheme == null) { return; }
         List<XmlNode> kids = clrScheme.ElementChildren();
         for (int i = 0; i < kids.Count; i = i + 1) {
@@ -55,9 +55,9 @@ public partial class PptxReader {
         }
     }
 
-    private Dictionary<string, int> EffectiveThemeColors(Presentation pres, long masterId) {
+    private Dictionary<string, int>? EffectiveThemeColors(Presentation? pres, long masterId) {
         if (pres == null) { return null; }
-        PptSlideMaster master = masterId >= 0 ? pres.FindMaster(masterId) : null;
+        PptSlideMaster? master = masterId >= 0 ? pres.FindMaster(masterId) : null;
         if (master != null && master.themeColors != null && master.themeColors.Count > 0) {
             return master.themeColors;
         }
@@ -65,24 +65,26 @@ public partial class PptxReader {
     }
 
     public static void ParseClrMap(XmlNode clrMapNode, Dictionary<string, string> outMap) {
-        if (clrMapNode == null || outMap == null || clrMapNode.attrs == null) { return; }
-        for (int i = 0; i < clrMapNode.attrs.Count; i = i + 1) {
-            string k = clrMapNode.attrs[i].name;
-            string v = clrMapNode.attrs[i].value;
+        if (clrMapNode == null || outMap == null) { return; }
+        List<XmlAttribute>? attrs = clrMapNode.attrs;
+        if (attrs == null) { return; }
+        for (int i = 0; i < attrs.Count; i = i + 1) {
+            string k = attrs[i].name;
+            string v = attrs[i].value;
             if (k == null || v == null || k.Length == 0 || v.Length == 0) { continue; }
             if (outMap.ContainsKey(k)) { outMap[k] = v; }
             else { outMap.Add(k, v); }
         }
     }
 
-    private Dictionary<string, string> EffectiveClrMap(Presentation pres, long masterId, XmlNode clrMapOvr) {
+    private Dictionary<string, string> EffectiveClrMap(Presentation pres, long masterId, XmlNode? clrMapOvr) {
         return this.EffectiveClrMapWithLayout(pres, masterId, null, clrMapOvr);
     }
 
     private Dictionary<string, string> EffectiveClrMapWithLayout(Presentation pres, long masterId,
-        PptSlideLayout lay, XmlNode clrMapOvr) {
+        PptSlideLayout? lay, XmlNode? clrMapOvr) {
         Dictionary<string, string> baseMap = new Dictionary<string, string>();
-        PptSlideMaster master = masterId >= 0 ? pres.FindMaster(masterId) : null;
+        PptSlideMaster? master = masterId >= 0 ? pres.FindMaster(masterId) : null;
         if (master == null && pres.masters.Count > 0) { master = pres.masters[0]; }
         if (master != null && master.clrMap.Count > 0) {
             PptInherit.CopyClrMap(master.clrMap, baseMap);
@@ -94,27 +96,27 @@ public partial class PptxReader {
             PptInherit.CopyClrMap(lay.clrMapOvr, baseMap);
         }
         if (clrMapOvr != null) {
-            XmlNode ovr = clrMapOvr.Element("overrideClrMapping");
+            XmlNode? ovr = clrMapOvr.Element("overrideClrMapping");
             if (ovr != null) { PptxReader.ParseClrMap(ovr, baseMap); }
         }
         return baseMap;
     }
 
-    public static Argb ResolveSchemeColor(Presentation pres, XmlNode colorContainer) {
-        Dictionary<string, string> map = pres != null ? pres.masterClrMap : null;
+    public static Argb ResolveSchemeColor(Presentation? pres, XmlNode? colorContainer) {
+        Dictionary<string, string>? map = pres != null ? pres.masterClrMap : null;
         return PptxReader.ResolveSchemeColorWithMap(pres, colorContainer, map);
     }
 
-    public static Argb ResolveSchemeColorWithMap(Presentation pres, XmlNode colorContainer, Dictionary<string, string> clrMap) {
-        Dictionary<string, int> tc = pres != null ? pres.themeColors : null;
+    public static Argb ResolveSchemeColorWithMap(Presentation? pres, XmlNode? colorContainer, Dictionary<string, string>? clrMap) {
+        Dictionary<string, int>? tc = pres != null ? pres.themeColors : null;
         return PptxReader.ResolveSchemeColorWithTheme(pres, colorContainer, clrMap, tc);
     }
 
-    public static Argb ResolveSchemeColorWithTheme(Presentation pres, XmlNode colorContainer,
-        Dictionary<string, string> clrMap, Dictionary<string, int> themeColors) {
+    public static Argb ResolveSchemeColorWithTheme(Presentation? pres, XmlNode? colorContainer,
+        Dictionary<string, string>? clrMap, Dictionary<string, int>? themeColors) {
         if (colorContainer == null) { return Argb.None(); }
         string rootLn = colorContainer.LocalName();
-        XmlNode clrNode = null;
+        XmlNode? clrNode = null;
         if (rootLn == "srgbClr" || rootLn == "schemeClr" || rootLn == "sysClr" ||
             rootLn == "scrgbClr" || rootLn == "prstClr") {
             clrNode = colorContainer;
@@ -154,7 +156,7 @@ public partial class PptxReader {
                 else if (key == "tx2") { key = "dk2"; }
             }
             int rgbVal = 0;
-            Dictionary<string, int> tc = (themeColors != null && themeColors.Count > 0)
+            Dictionary<string, int>? tc = (themeColors != null && themeColors.Count > 0)
                 ? themeColors : (pres != null ? pres.themeColors : null);
             if (tc != null && tc.TryGetValue(key, out rgbVal)) {
                 baseCol = new Argb(rgbVal);
@@ -294,16 +296,16 @@ public partial class PptxReader {
         return Argb.None();
     }
 
-    private Argb ParseBgColor(XmlNode bg, Presentation pres, Dictionary<string, string> clrMap) {
+    private Argb ParseBgColor(XmlNode? bg, Presentation? pres, Dictionary<string, string>? clrMap) {
         if (bg == null) { return Argb.None(); }
-        XmlNode bgPr = bg.Element("bgPr");
+        XmlNode? bgPr = bg.Element("bgPr");
         if (bgPr != null) {
-            XmlNode sf = bgPr.Element("solidFill");
+            XmlNode? sf = bgPr.Element("solidFill");
             if (sf != null) {
                 return PptxReader.ResolveSchemeColorWithTheme(pres, sf, clrMap, this.curThemeColors);
             }
         }
-        XmlNode bgRef = bg.Element("bgRef");
+        XmlNode? bgRef = bg.Element("bgRef");
         if (bgRef != null && bgRef.AttrOr("idx", "0") != "0") {
             return PptxReader.ResolveSchemeColorWithTheme(pres, bgRef, clrMap, this.curThemeColors);
         }
@@ -313,7 +315,7 @@ public partial class PptxReader {
     private void ApplyStyleRefColors(XmlNode styleEl, PptShape s, bool explicitNoFill, bool explicitNoLine) {
         if (styleEl == null || s == null) { return; }
         if (!explicitNoFill && s.resolvedFillColor.IsNone()) {
-            XmlNode fillRef = styleEl.Element("fillRef");
+            XmlNode? fillRef = styleEl.Element("fillRef");
             if (fillRef != null && fillRef.AttrOr("idx", "0") != "0") {
                 Argb fc = PptxReader.ResolveSchemeColorWithTheme(this.curPres, fillRef, this.curClrMap, this.curThemeColors);
                 if (!fc.IsNone()) {
@@ -323,7 +325,7 @@ public partial class PptxReader {
             }
         }
         if (!explicitNoLine && s.resolvedLineColor.IsNone()) {
-            XmlNode lnRef = styleEl.Element("lnRef");
+            XmlNode? lnRef = styleEl.Element("lnRef");
             if (lnRef != null) {
                 string idxStr = lnRef.AttrOr("idx", "0");
                 if (idxStr != "0") {
@@ -340,7 +342,7 @@ public partial class PptxReader {
                 }
             }
         }
-        XmlNode fontRef = styleEl.Element("fontRef");
+        XmlNode? fontRef = styleEl.Element("fontRef");
         if (fontRef != null) {
             Argb tc = PptxReader.ResolveSchemeColorWithTheme(this.curPres, fontRef, this.curClrMap, this.curThemeColors);
             if (!tc.IsNone()) {
@@ -355,10 +357,10 @@ public partial class PptxReader {
     public const int MaxTableCols = 64;
     public const int MaxTableRows = 2000;
 
-    private void ExpandGroupShape(XmlNode grpEl, PptGroupTransform parentXf, List<PptShape> outList,
-                                  Dictionary<string, PptRel> relMap, Presentation pres, int depth) {
+    private void ExpandGroupShape(XmlNode? grpEl, PptGroupTransform? parentXf, List<PptShape> outList,
+                                  Dictionary<string, PptRel>? relMap, Presentation? pres, int depth) {
         if (grpEl == null || outList == null || depth >= PptxReader.MaxXmlDepth) { return; }
-        PptGroupTransform curXf = this.ReadGroupTransform(grpEl, parentXf);
+        PptGroupTransform? curXf = this.ReadGroupTransform(grpEl, parentXf);
         List<XmlNode> kids = grpEl.ElementChildren();
         for (int i = 0; i < kids.Count; i = i + 1) {
             XmlNode child = kids[i];
@@ -366,26 +368,30 @@ public partial class PptxReader {
             if (ln == "sp") {
                 PptShape sp = new PptShape();
                 this.ParseSp(child, sp, pres);
-                if (curXf != null && sp.xfrm != null) { PptxReader.ApplyGroupTransform(sp.xfrm, curXf); }
+                PptXfrm? spxf = sp.xfrm;
+                if (curXf != null && spxf != null) { PptxReader.ApplyGroupTransform(spxf, curXf); }
                 outList.Add(sp);
             } else if (ln == "pic") {
                 PptPicture pic = new PptPicture();
                 this.ParseSp(child, pic, pres);
                 this.ParsePicFill(child, pic, relMap);
-                if (curXf != null && pic.xfrm != null) { PptxReader.ApplyGroupTransform(pic.xfrm, curXf); }
+                PptXfrm? picxf = pic.xfrm;
+                if (curXf != null && picxf != null) { PptxReader.ApplyGroupTransform(picxf, curXf); }
                 outList.Add(pic);
             } else if (ln == "cxnSp") {
-                PptShape cxn = this.ParseConnectorShape(child, curXf, pres);
+                PptShape? cxn = this.ParseConnectorShape(child, curXf, pres);
                 if (cxn != null) { outList.Add(cxn); }
             } else if (ln == "graphicFrame") {
-                PptChart gch = this.TryParseChartFrame(child, relMap);
+                PptChart? gch = this.TryParseChartFrame(child, relMap);
                 if (gch != null) {
-                    if (curXf != null && gch.xfrm != null) { PptxReader.ApplyGroupTransform(gch.xfrm, curXf); }
+                    PptXfrm? gchxf = gch.xfrm;
+                    if (curXf != null && gchxf != null) { PptxReader.ApplyGroupTransform(gchxf, curXf); }
                     outList.Add(gch);
                 } else {
-                    PptTable gtbl = this.TryParseTableFrame(child, pres);
+                    PptTable? gtbl = this.TryParseTableFrame(child, pres);
                     if (gtbl != null) {
-                        if (curXf != null && gtbl.xfrm != null) { PptxReader.ApplyGroupTransform(gtbl.xfrm, curXf); }
+                        PptXfrm? gtblxf = gtbl.xfrm;
+                        if (curXf != null && gtblxf != null) { PptxReader.ApplyGroupTransform(gtblxf, curXf); }
                         outList.Add(gtbl);
                     }
                 }
@@ -395,27 +401,27 @@ public partial class PptxReader {
         }
     }
 
-    private PptGroupTransform ReadGroupTransform(XmlNode grpEl, PptGroupTransform parentXf) {
-        XmlNode grpSpPr = grpEl.Element("grpSpPr");
-        XmlNode xfrmEl = grpSpPr != null ? grpSpPr.Element("xfrm") : null;
+    private PptGroupTransform? ReadGroupTransform(XmlNode grpEl, PptGroupTransform? parentXf) {
+        XmlNode? grpSpPr = grpEl.Element("grpSpPr");
+        XmlNode? xfrmEl = grpSpPr != null ? grpSpPr.Element("xfrm") : null;
         if (xfrmEl == null) { return parentXf; }
         PptGroupTransform t = new PptGroupTransform();
-        XmlNode off = xfrmEl.Element("off");
+        XmlNode? off = xfrmEl.Element("off");
         if (off != null) {
             PptxXml.TryParseInt(off.AttrOr("x", ""), out t.gx);
             PptxXml.TryParseInt(off.AttrOr("y", ""), out t.gy);
         }
-        XmlNode ext = xfrmEl.Element("ext");
+        XmlNode? ext = xfrmEl.Element("ext");
         if (ext != null) {
             PptxXml.TryParseInt(ext.AttrOr("cx", ""), out t.gcx);
             PptxXml.TryParseInt(ext.AttrOr("cy", ""), out t.gcy);
         }
-        XmlNode chOff = xfrmEl.Element("chOff");
+        XmlNode? chOff = xfrmEl.Element("chOff");
         if (chOff != null) {
             PptxXml.TryParseInt(chOff.AttrOr("x", ""), out t.chx);
             PptxXml.TryParseInt(chOff.AttrOr("y", ""), out t.chy);
         }
-        XmlNode chExt = xfrmEl.Element("chExt");
+        XmlNode? chExt = xfrmEl.Element("chExt");
         if (chExt != null) {
             PptxXml.TryParseInt(chExt.AttrOr("cx", ""), out t.chcx);
             PptxXml.TryParseInt(chExt.AttrOr("cy", ""), out t.chcy);
@@ -516,16 +522,16 @@ public partial class PptxReader {
         xf.cy = ncy;
     }
 
-    private PptShape ParseConnectorShape(XmlNode el, PptGroupTransform curXf, Presentation pres) {
+    private PptShape? ParseConnectorShape(XmlNode? el, PptGroupTransform? curXf, Presentation? pres) {
         if (el == null) { return null; }
         PptShape cs = new PptShape();
         cs.isConnector = true;
-        XmlNode spPrNode = el.Element("spPr");
+        XmlNode? spPrNode = el.Element("spPr");
         bool explicitNoFill = spPrNode != null && spPrNode.Element("noFill") != null;
-        XmlNode lnNode = spPrNode != null ? spPrNode.Element("ln") : null;
+        XmlNode? lnNode = spPrNode != null ? spPrNode.Element("ln") : null;
         bool explicitNoLine = lnNode != null && lnNode.Element("noFill") != null;
         List<XmlNode> kids = el.ElementChildren();
-        StringBuilder styleSb = null;
+        StringBuilder? styleSb = null;
         for (int i = 0; i < kids.Count; i = i + 1) {
             XmlNode n = kids[i];
             string ln = n.LocalName();
@@ -540,8 +546,9 @@ public partial class PptxReader {
             }
         }
         if (styleSb != null) { cs.styleXml = cs.styleXml + styleSb.ToString(); }
-        if (curXf != null && cs.xfrm != null) {
-            PptxReader.ApplyGroupTransform(cs.xfrm, curXf);
+        PptXfrm? csxf = cs.xfrm;
+        if (curXf != null && csxf != null) {
+            PptxReader.ApplyGroupTransform(csxf, curXf);
         }
         return cs;
     }
@@ -550,7 +557,7 @@ public partial class PptxReader {
         this.ParseTransitionWithRels(tr, slide, null);
     }
 
-    private void ParseTransitionWithRels(XmlNode tr, Slide slide, Dictionary<string, PptRel> relMap) {
+    private void ParseTransitionWithRels(XmlNode tr, Slide slide, Dictionary<string, PptRel>? relMap) {
         string spd = tr.AttrOr("spd", "med");
         if (spd == "slow") { slide.transitionMs = 700; }
         else if (spd == "fast") { slide.transitionMs = 250; }
@@ -571,17 +578,17 @@ public partial class PptxReader {
                     slide.transitionKind = ln;
                 }
             } else if (ln == "sndAc") {
-                XmlNode stSnd = k.Element("stSnd");
+                XmlNode? stSnd = k.Element("stSnd");
                 if (stSnd != null) {
-                    XmlNode snd = stSnd.Element("snd");
+                    XmlNode? snd = stSnd.Element("snd");
                     if (snd != null) {
                         string nm = snd.AttrOr("name", "");
                         if (nm.Length > 0) {
                             slide.transitionSound = nm;
                         } else if (relMap != null) {
                             string emb = snd.AttrOr("embed", "");
-                            PptRel rel = null;
-                            if (emb.Length > 0 && relMap.TryGetValue(emb, out rel) && rel != null) {
+                            PptRel rel;
+                            if (emb.Length > 0 && relMap.TryGetValue(emb, out rel)) {
                                 string bn = PptxReader.BaseName(rel.resolved);
                                 if (bn.StartsWith("sound_") && bn.EndsWith(".wav") && bn.Length > 10) {
                                     slide.transitionSound = bn.Substring(6, bn.Length - 10);
@@ -689,9 +696,9 @@ public partial class PptxReader {
     private static int FindAnimDuration(XmlNode node, int depth) {
         if (node == null || depth >= PptxReader.MaxXmlDepth) { return 500; }
         if (node.LocalName() == "animEffect" || node.LocalName() == "animMotion" || node.LocalName() == "animScale") {
-            XmlNode cBhvr = node.Element("cBhvr");
+            XmlNode? cBhvr = node.Element("cBhvr");
             if (cBhvr != null) {
-                XmlNode cTn = cBhvr.Element("cTn");
+                XmlNode? cTn = cBhvr.Element("cTn");
                 int d = 0;
                 if (cTn != null && PptxXml.TryParseInt(cTn.AttrOr("dur", ""), out d) && d > 1) { return d; }
             }
@@ -708,42 +715,42 @@ public partial class PptxReader {
 
     private static int FindAnimDelay(XmlNode cTnNode) {
         if (cTnNode == null) { return 0; }
-        XmlNode st = cTnNode.Element("stCondLst");
+        XmlNode? st = cTnNode.Element("stCondLst");
         if (st != null) {
-            XmlNode cond = st.Element("cond");
+            XmlNode? cond = st.Element("cond");
             int d = 0;
             if (cond != null && PptxXml.TryParseInt(cond.AttrOr("delay", ""), out d) && d >= 0) { return d; }
         }
         return 0;
     }
 
-    private PptChart TryParseChartFrame(XmlNode frame, Dictionary<string, PptRel> relMap) {
+    private PptChart? TryParseChartFrame(XmlNode? frame, Dictionary<string, PptRel>? relMap) {
         if (frame == null || relMap == null) { return null; }
-        XmlNode graphic = frame.Element("graphic");
+        XmlNode? graphic = frame.Element("graphic");
         if (graphic == null) { return null; }
-        XmlNode gData = graphic.Element("graphicData");
+        XmlNode? gData = graphic.Element("graphicData");
         if (gData == null) { return null; }
-        XmlNode chartRef = gData.Element("chart");
+        XmlNode? chartRef = gData.Element("chart");
         if (chartRef == null) { return null; }
         string rid = chartRef.AttrOr("id", "");
         if (rid.Length == 0) { return null; }
-        PptRel rel = null;
-        if (!relMap.TryGetValue(rid, out rel) || rel == null || rel.resolved.Length == 0) {
+        PptRel rel;
+        if (!relMap.TryGetValue(rid, out rel) || rel.resolved.Length == 0) {
             return null;
         }
-        XmlDocument cDoc = this.TryLoadXml(rel.resolved, false);
+        XmlDocument? cDoc = this.TryLoadXml(rel.resolved, false);
         if (cDoc == null) { return null; }
-        XmlNode root = cDoc.RootElement();
+        XmlNode? root = cDoc.RootElement();
         if (root == null) { return null; }
-        XmlNode chartEl = root.Element("chart");
+        XmlNode? chartEl = root.Element("chart");
         if (chartEl == null) { return null; }
-        XmlNode plot = chartEl.Element("plotArea");
+        XmlNode? plot = chartEl.Element("plotArea");
         if (plot == null) { return null; }
         int kind = 0 - 1;
         bool is3D = false;
         bool hasBarGroup = false;
         bool hasLineGroup = false;
-        XmlNode scatterNode = null;
+        XmlNode? scatterNode = null;
         List<XmlNode> kindEls = new List<XmlNode>();
         List<XmlNode> plotKids = plot.ElementChildren();
         for (int pi = 0; pi < plotKids.Count; pi = pi + 1) {
@@ -784,19 +791,19 @@ public partial class PptxReader {
         PptChart ch = new PptChart();
         ch.chartKind = kind;
         ch.is3D = is3D;
-        XmlNode dispEl = chartEl.Element("dispBlanksAs");
+        XmlNode? dispEl = chartEl.Element("dispBlanksAs");
         if (dispEl != null) {
             string dv = dispEl.AttrOr("val", "");
             if (dv == "gap" || dv == "span" || dv == "zero") { ch.dispBlanksAs = dv; }
         }
-        XmlNode view3D = chartEl.Element("view3D");
+        XmlNode? view3D = chartEl.Element("view3D");
         if (view3D != null) {
-            XmlNode rxEl = view3D.Element("rotX");
+            XmlNode? rxEl = view3D.Element("rotX");
             if (rxEl != null) {
                 int rx = 30;
                 if (PptxXml.TryParseInt(rxEl.AttrOr("val", ""), out rx)) { ch.rotX = rx; }
             }
-            XmlNode ryEl = view3D.Element("rotY");
+            XmlNode? ryEl = view3D.Element("rotY");
             if (ryEl != null) {
                 int ry = 0;
                 if (PptxXml.TryParseInt(ryEl.AttrOr("val", ""), out ry)) { ch.rotY = ry; }
@@ -808,8 +815,8 @@ public partial class PptxReader {
         if (scatterNode == null && valAxes.Count > 1) {
             for (int vi = 0; vi < valAxes.Count; vi = vi + 1) {
                 XmlNode vax = valAxes[vi];
-                XmlNode idEl = vax.Element("axId");
-                XmlNode posEl = vax.Element("axPos");
+                XmlNode? idEl = vax.Element("axId");
+                XmlNode? posEl = vax.Element("axPos");
                 string axIdVal = idEl != null ? idEl.AttrOr("val", "") : "";
                 string axPosVal = posEl != null ? posEl.AttrOr("val", "") : "";
                 if (axIdVal.Length > 0 && (axPosVal == "r" || (vi > 0 && axPosVal != "l"))) {
@@ -822,21 +829,21 @@ public partial class PptxReader {
         ch.chartPartPath = rel.resolved;
         ch.rawFrameXml = PptxReader.RawXml(frame);
 
-        XmlNode nv = frame.Element("nvGraphicFramePr");
+        XmlNode? nv = frame.Element("nvGraphicFramePr");
         if (nv != null) {
-            XmlNode cnv = nv.Element("cNvPr");
+            XmlNode? cnv = nv.Element("cNvPr");
             if (cnv != null) {
                 int id = 0;
                 if (PptxXml.TryParseInt(cnv.AttrOr("id", ""), out id)) { ch.id = id; }
                 ch.name = cnv.AttrOr("name", "");
             }
         }
-        XmlNode xfEl = frame.Element("xfrm");
+        XmlNode? xfEl = frame.Element("xfrm");
         if (xfEl != null) {
             ch.xfrm = this.ParseXfrm(xfEl);
         }
 
-        XmlNode titleEl = chartEl.Element("title");
+        XmlNode? titleEl = chartEl.Element("title");
         if (titleEl != null) {
             ch.title = PptxReader.ExtractChartText(titleEl);
             if (ch.title.Length == 0) { ch.title = "图表"; }
@@ -846,21 +853,21 @@ public partial class PptxReader {
         for (int ki = 0; ki < kindEls.Count; ki = ki + 1) {
             XmlNode grpEl = kindEls[ki];
             if (ch.grouping.Length == 0) {
-                XmlNode grpNode = grpEl.Element("grouping");
+                XmlNode? grpNode = grpEl.Element("grouping");
                 if (grpNode != null) {
                     string gv = grpNode.AttrOr("val", "");
                     if (gv.Length > 0) { ch.grouping = gv; }
                 }
             }
             if (ch.chartKind == PptChartKind.Pie && ch.firstSliceAngle == 0) {
-                XmlNode angNode = grpEl.Element("firstSliceAng");
+                XmlNode? angNode = grpEl.Element("firstSliceAng");
                 int deg = 0;
                 if (angNode != null && PptxXml.TryParseInt(angNode.AttrOr("val", ""), out deg) && deg >= 0 && deg <= 360) {
                     ch.firstSliceAngle = deg % 360;
                 }
             }
             if (ch.chartKind == PptChartKind.Radar && ch.radarStyle.Length == 0) {
-                XmlNode rsNode = grpEl.Element("radarStyle");
+                XmlNode? rsNode = grpEl.Element("radarStyle");
                 if (rsNode != null) {
                     string rv = rsNode.AttrOr("val", "");
                     if (rv == "standard" || rv == "marker" || rv == "filled") { ch.radarStyle = rv; }
@@ -881,13 +888,13 @@ public partial class PptxReader {
             for (int si = 0; si < sers.Count; si = si + 1) {
                 XmlNode ser = sers[si];
                 string sn = "系列 " + serOrdinal.ToString();
-                XmlNode tx = ser.Element("tx");
+                XmlNode? tx = ser.Element("tx");
                 if (tx != null) {
                     string parsedSn = PptxReader.ExtractChartText(tx);
                     if (parsedSn.Length > 0) { sn = parsedSn; }
                 }
                 if (!gotCats) {
-                    XmlNode cat = ser.Element("cat");
+                    XmlNode? cat = ser.Element("cat");
                     if (cat == null) { cat = ser.Element("xVal"); }
                     if (cat != null) {
                         PptxReader.CollectChartPoints(cat, ch.categories, null);
@@ -896,7 +903,7 @@ public partial class PptxReader {
                 }
                 List<double> sVals = new List<double>();
                 List<bool> sMissing = new List<bool>();
-                XmlNode val = ser.Element("val");
+                XmlNode? val = ser.Element("val");
                 if (val == null) { val = ser.Element("yVal"); }
                 if (val != null) {
                     PptxReader.CollectChartPointsEx(val, null, sVals, sMissing);
@@ -922,22 +929,22 @@ public partial class PptxReader {
         logBase = 0.0;
         reversed = false;
         if (axis == null) { return; }
-        XmlNode scaling = axis.Element("scaling");
+        XmlNode? scaling = axis.Element("scaling");
         if (scaling == null) { return; }
-        XmlNode lbNode = scaling.Element("logBase");
+        XmlNode? lbNode = scaling.Element("logBase");
         if (lbNode != null) {
             double lb = 0.0;
             if (double.TryParse(lbNode.AttrOr("val", ""), out lb) && lb >= 2.0 && lb <= 1000.0) {
                 logBase = lb;
             }
         }
-        XmlNode ori = scaling.Element("orientation");
+        XmlNode? ori = scaling.Element("orientation");
         if (ori != null && ori.AttrOr("val", "minMax") == "maxMin") {
             reversed = true;
         }
     }
 
-    private static void ReadChartAxesScaling(XmlNode plot, XmlNode scatterNode, PptChart ch) {
+    private static void ReadChartAxesScaling(XmlNode plot, XmlNode? scatterNode, PptChart ch) {
         if (plot == null || ch == null) { return; }
         List<XmlNode> valAxes = plot.Elements("valAx");
         if (ch.chartKind == PptChartKind.Scatter && valAxes.Count >= 2) {
@@ -945,8 +952,8 @@ public partial class PptxReader {
             int yIdx = 1;
             if (scatterNode != null) {
                 List<XmlNode> ids = scatterNode.Elements("axId");
-                XmlNode a0 = valAxes[0].Element("axId");
-                XmlNode a1 = valAxes[1].Element("axId");
+                XmlNode? a0 = valAxes[0].Element("axId");
+                XmlNode? a1 = valAxes[1].Element("axId");
                 if (ids.Count >= 2 && a0 != null && a1 != null) {
                     string xid = ids[0].AttrOr("val", "");
                     string yid = ids[1].AttrOr("val", "");
@@ -970,7 +977,7 @@ public partial class PptxReader {
             ch.valReversed = yrev;
             return;
         }
-        XmlNode catAx = plot.Element("catAx");
+        XmlNode? catAx = plot.Element("catAx");
         if (catAx != null) {
             double clb = 0.0;
             bool crev = false;
@@ -979,7 +986,7 @@ public partial class PptxReader {
         }
         for (int i = 0; i < valAxes.Count; i = i + 1) {
             XmlNode ax = valAxes[i];
-            XmlNode pos = ax.Element("axPos");
+            XmlNode? pos = ax.Element("axPos");
             if (pos != null && pos.AttrOr("val", "") == "r" && valAxes.Count > 1) { continue; }
             double ylb = 0.0;
             bool yrev = false;
@@ -995,47 +1002,48 @@ public partial class PptxReader {
         return value == "1" || value == "true" || value == "on";
     }
 
-    private static void ReadChartLabels(PptChartSeries series, XmlNode labels) {
+    private static void ReadChartLabels(PptChartSeries series, XmlNode? labels) {
         if (labels == null) { return; }
-        XmlNode visible = labels.Element("showVal");
+        XmlNode? visible = labels.Element("showVal");
         if (visible != null) { series.showValues = ChartFlag(visible) ? 1 : 0; }
-        XmlNode fmt = labels.Element("numFmt");
+        XmlNode? fmt = labels.Element("numFmt");
         if (fmt != null) {
             string linked = fmt.AttrOr("sourceLinked", "0");
             series.labelFormat = linked == "1" || linked == "true" ? "" : fmt.AttrOr("formatCode", "");
         }
     }
 
-    private void ReadChartStyle(PptChartSeries series, XmlNode group, XmlNode ser, XmlNode val, int index) {
-        XmlNode vary = group.Element("varyColors");
+    private void ReadChartStyle(PptChartSeries series, XmlNode group, XmlNode ser, XmlNode? val, int index) {
+        XmlNode? vary = group.Element("varyColors");
         series.varyColors = vary != null && ChartFlag(vary);
-        XmlNode props = ser.Element("spPr");
-        XmlNode fill = props == null ? null : props.Element("solidFill");
+        XmlNode? props = ser.Element("spPr");
+        XmlNode? fill = props == null ? null : props.Element("solidFill");
         if (fill != null) {
             series.color = PptxReader.ResolveSchemeColorWithTheme(this.curPres, fill, this.curClrMap, this.curThemeColors).value;
             series.explicitColor = series.color != 0;
         }
         int accent = 0;
-        if (series.color == 0 && this.curThemeColors != null &&
-            this.curThemeColors.TryGetValue("accent" + (index % 6 + 1).ToString(), out accent)) { series.color = accent; }
+        Dictionary<string, int>? ctc = this.curThemeColors;
+        if (series.color == 0 && ctc != null &&
+            ctc.TryGetValue("accent" + (index % 6 + 1).ToString(), out accent)) { series.color = accent; }
         if (val != null) {
-            XmlNode source = val.Element("numRef");
-            XmlNode cache = source == null ? val.Element("numLit") : source.Element("numCache");
-            XmlNode fmt = cache == null ? null : cache.Element("formatCode");
+            XmlNode? source = val.Element("numRef");
+            XmlNode? cache = source == null ? val.Element("numLit") : source.Element("numCache");
+            XmlNode? fmt = cache == null ? null : cache.Element("formatCode");
             if (fmt != null && fmt.InnerText() != "") { series.numberFormat = fmt.InnerText(); }
         }
         ReadChartLabels(series, group.Element("dLbls"));
         ReadChartLabels(series, ser.Element("dLbls"));
     }
 
-    private static void ParseTableBorderSide(XmlNode tcPr, string sideName, Presentation pres,
-        Dictionary<string, string> clrMap, Dictionary<string, int> themeColors,
+    private static void ParseTableBorderSide(XmlNode? tcPr, string sideName, Presentation? pres,
+        Dictionary<string, string>? clrMap, Dictionary<string, int>? themeColors,
         out Argb col, out double widthPt, out bool isNone) {
         col = Argb.None();
         widthPt = 0.0;
         isNone = false;
         if (tcPr == null) { return; }
-        XmlNode ln = tcPr.Element(sideName);
+        XmlNode? ln = tcPr.Element(sideName);
         if (ln == null) { return; }
         if (ln.Element("noFill") != null) {
             isNone = true;
@@ -1045,19 +1053,19 @@ public partial class PptxReader {
         if (PptxXml.TryParseInt(ln.AttrOr("w", "0"), out lwEmu) && lwEmu > 0) {
             widthPt = Units.PointsFromEmu(lwEmu);
         }
-        XmlNode lnFill = ln.Element("solidFill");
+        XmlNode? lnFill = ln.Element("solidFill");
         if (lnFill != null) {
             col = PptxReader.ResolveSchemeColorWithTheme(pres, lnFill, clrMap, themeColors);
         }
     }
 
-    private PptTable TryParseTableFrame(XmlNode frame, Presentation pres) {
+    private PptTable? TryParseTableFrame(XmlNode? frame, Presentation? pres) {
         if (frame == null) { return null; }
-        XmlNode graphic = frame.Element("graphic");
+        XmlNode? graphic = frame.Element("graphic");
         if (graphic == null) { return null; }
-        XmlNode gData = graphic.Element("graphicData");
+        XmlNode? gData = graphic.Element("graphicData");
         if (gData == null) { return null; }
-        XmlNode tblEl = gData.Element("tbl");
+        XmlNode? tblEl = gData.Element("tbl");
         if (tblEl == null) { return null; }
 
         PptTable tbl = new PptTable();
@@ -1065,21 +1073,21 @@ public partial class PptxReader {
         tbl.rawFrameXml = PptxReader.RawXml(frame);
         tbl.dirty = false;
 
-        XmlNode nv = frame.Element("nvGraphicFramePr");
+        XmlNode? nv = frame.Element("nvGraphicFramePr");
         if (nv != null) {
-            XmlNode cnv = nv.Element("cNvPr");
+            XmlNode? cnv = nv.Element("cNvPr");
             if (cnv != null) {
                 int id = 0;
                 if (PptxXml.TryParseInt(cnv.AttrOr("id", ""), out id)) { tbl.id = id; }
                 tbl.name = cnv.AttrOr("name", "");
             }
         }
-        XmlNode xfEl = frame.Element("xfrm");
+        XmlNode? xfEl = frame.Element("xfrm");
         if (xfEl != null) {
             tbl.xfrm = this.ParseXfrm(xfEl);
         }
 
-        XmlNode tblPr = tblEl.Element("tblPr");
+        XmlNode? tblPr = tblEl.Element("tblPr");
         if (tblPr != null) {
             string fr = tblPr.AttrOr("firstRow", "");
             string lr = tblPr.AttrOr("lastRow", "");
@@ -1093,11 +1101,11 @@ public partial class PptxReader {
             if (fc.Length > 0) { tbl.firstCol = (fc == "1" || fc == "true"); }
             if (lc.Length > 0) { tbl.lastCol = (lc == "1" || lc == "true"); }
             if (bc.Length > 0) { tbl.bandCol = (bc == "1" || bc == "true"); }
-            XmlNode sidNode = tblPr.Element("tableStyleId");
+            XmlNode? sidNode = tblPr.Element("tableStyleId");
             if (sidNode != null) { tbl.tblStyleId = sidNode.InnerText(); }
         }
 
-        XmlNode grid = tblEl.Element("tblGrid");
+        XmlNode? grid = tblEl.Element("tblGrid");
         if (grid != null) {
             List<XmlNode> cols = grid.Elements("gridCol");
             int colLimit = cols.Count > PptxReader.MaxTableCols ? PptxReader.MaxTableCols : cols.Count;
@@ -1138,11 +1146,11 @@ public partial class PptxReader {
                 string vm = tcNode.AttrOr("vMerge", "");
                 if (vm == "1" || vm == "true") { cell.vMerge = true; }
 
-                XmlNode txEl = tcNode.Element("txBody");
+                XmlNode? txEl = tcNode.Element("txBody");
                 if (txEl != null) {
                     cell.txBody = this.ParseTxBody(txEl);
                 }
-                XmlNode tcPr = tcNode.Element("tcPr");
+                XmlNode? tcPr = tcNode.Element("tcPr");
                 if (tcPr != null) {
                     int mv = 0;
                     if (PptxXml.TryParseInt(tcPr.AttrOr("marL", ""), out mv)) { cell.marL = mv; }
@@ -1160,7 +1168,7 @@ public partial class PptxReader {
                     if (vrt.Length > 0) { cell.vert = vrt; }
                     string actr = tcPr.AttrOr("anchorCtr", "");
                     if (actr == "1" || actr == "true") { cell.anchorCtr = true; }
-                    XmlNode fill = tcPr.Element("solidFill");
+                    XmlNode? fill = tcPr.Element("solidFill");
                     if (fill != null) {
                         cell.fillColor = PptxReader.ResolveSchemeColorWithTheme(pres, fill, this.curClrMap, this.curThemeColors);
                     }
@@ -1193,9 +1201,9 @@ public partial class PptxReader {
         return tbl;
     }
 
-    private static string ExtractChartText(XmlNode n) {
+    private static string ExtractChartText(XmlNode? n) {
         if (n == null) { return ""; }
-        XmlNode rich = PptxReader.FindDescendantByLocalName(n, "rich", 0);
+        XmlNode? rich = PptxReader.FindDescendantByLocalName(n, "rich", 0);
         if (rich != null) {
             StringBuilder sb = new StringBuilder();
             List<XmlNode> paras = rich.Elements("p");
@@ -1216,12 +1224,12 @@ public partial class PptxReader {
         return PptxReader.FindFirstTextDepth(n, 0);
     }
 
-    private static XmlNode FindDescendantByLocalName(XmlNode n, string localName, int depth) {
+    private static XmlNode? FindDescendantByLocalName(XmlNode? n, string localName, int depth) {
         if (n == null || depth >= PptxReader.MaxXmlDepth) { return null; }
         if (n.LocalName() == localName) { return n; }
         List<XmlNode> kids = n.ElementChildren();
         for (int i = 0; i < kids.Count; i = i + 1) {
-            XmlNode found = PptxReader.FindDescendantByLocalName(kids[i], localName, depth + 1);
+            XmlNode? found = PptxReader.FindDescendantByLocalName(kids[i], localName, depth + 1);
             if (found != null) { return found; }
         }
         return null;
@@ -1259,25 +1267,25 @@ public partial class PptxReader {
         return "";
     }
 
-    private static void CollectChartPoints(XmlNode container, List<string> outCats, List<double> outVals) {
+    private static void CollectChartPoints(XmlNode? container, List<string>? outCats, List<double>? outVals) {
         PptxReader.CollectChartPointsEx(container, outCats, outVals, null);
     }
 
-    private static void CollectChartPointsEx(XmlNode container, List<string> outCats, List<double> outVals, List<bool> outMissing) {
+    private static void CollectChartPointsEx(XmlNode? container, List<string>? outCats, List<double>? outVals, List<bool>? outMissing) {
         if (container == null) { return; }
-        XmlNode lit = container.Element("strLit");
+        XmlNode? lit = container.Element("strLit");
         if (lit == null) { lit = container.Element("numLit"); }
         if (lit == null) {
-            XmlNode sref = container.Element("strRef");
+            XmlNode? sref = container.Element("strRef");
             if (sref != null) { lit = sref.Element("strCache"); }
         }
         if (lit == null) {
-            XmlNode nref = container.Element("numRef");
+            XmlNode? nref = container.Element("numRef");
             if (nref != null) { lit = nref.Element("numCache"); }
         }
         if (lit == null) { return; }
         int ptCount = 0;
-        XmlNode ptCntEl = lit.Element("ptCount");
+        XmlNode? ptCntEl = lit.Element("ptCount");
         if (ptCntEl != null) {
             int parsedCnt = 0;
             if (PptxXml.TryParseInt(ptCntEl.AttrOr("val", "0"), out parsedCnt) && parsedCnt > 0 && parsedCnt <= 65536) {
@@ -1312,7 +1320,7 @@ public partial class PptxReader {
         for (int i = 0; i < pts.Count; i = i + 1) {
             int slot = slotIndices[i];
             if (slot < 0 || slot >= maxSlots) { continue; }
-            XmlNode vEl = pts[i].Element("v");
+            XmlNode? vEl = pts[i].Element("v");
             string s = vEl != null ? vEl.InnerText() : "";
             if (outCats != null) { outCats[baseCat + slot] = s == null ? "" : s; }
             if (outVals != null) {
@@ -1329,24 +1337,26 @@ public partial class PptxReader {
     }
 
     private void ParseNotesSlide(string notesPath, Slide slide) {
-        XmlDocument nDoc = this.TryLoadXml(notesPath, false);
+        XmlDocument? nDoc = this.TryLoadXml(notesPath, false);
         if (nDoc == null) { return; }
-        XmlNode root = nDoc.RootElement();
+        XmlNode? root = nDoc.RootElement();
         if (root == null) { return; }
-        XmlNode cSld = root.Element("cSld");
+        XmlNode? cSld = root.Element("cSld");
         if (cSld == null) { return; }
-        XmlNode spTree = cSld.Element("spTree");
+        XmlNode? spTree = cSld.Element("spTree");
         if (spTree == null) { return; }
         List<PptShape> nShapes = new List<PptShape>();
         this.ParseShapeTree(spTree, nShapes, null, null);
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < nShapes.Count; i = i + 1) {
             PptShape sp = nShapes[i];
-            if (sp.ph != null && sp.ph.type == "sldImg") { continue; }
-            if (sp.txBody == null) { continue; }
-            if (sp.ph != null && sp.ph.type == "sldNum") { continue; }
-            for (int p = 0; p < sp.txBody.paras.Count; p = p + 1) {
-                string pt = sp.txBody.paras[p].PlainText();
+            PptPhRef? spPh = sp.ph;
+            if (spPh != null && spPh.type == "sldImg") { continue; }
+            PptTextBody? spTb = sp.txBody;
+            if (spTb == null) { continue; }
+            if (spPh != null && spPh.type == "sldNum") { continue; }
+            for (int p = 0; p < spTb.paras.Count; p = p + 1) {
+                string pt = spTb.paras[p].PlainText();
                 if (sb.Length > 0) { sb.Append("\n"); }
                 sb.Append(pt);
             }
@@ -1359,9 +1369,10 @@ public partial class PptxReader {
 
     // 解包并解析一个部件（经 OoxmlPackage.PartBytes 统一执行 O(1) 查找与 ZIP 炸弹预算）。
     // must=true 时缺失/坏 XML 记 error；false 时给 warning。
-    private XmlDocument TryLoadXml(string path, bool must) {
-        byte[] bytes = this.package == null ? null : this.package.PartBytes(path);
-        if (bytes == null && (this.package == null || !this.package.HasPart(path))) {
+    private XmlDocument? TryLoadXml(string path, bool must) {
+        PptxPackage? pkg = this.package;
+        byte[]? bytes = pkg == null ? null : pkg.PartBytes(path);
+        if (bytes == null && (pkg == null || !pkg.HasPart(path))) {
             string msg = "package: 缺少部件 " + path;
             if (must) { this.error = msg; } else { this.Warn(msg); }
             return null;
@@ -1394,9 +1405,10 @@ public partial class PptxReader {
     // 每条关系只解析一次。保留首个同名 id，外部链接不登记为包内部件。
     private Dictionary<string, PptRel> LoadPartRels(string owner, bool recordIds) {
         Dictionary<string, PptRel> rels = new Dictionary<string, PptRel>();
-        XmlDocument doc = this.TryLoadXml(OoxmlPackage.RelsPathFor(owner), false);
-        XmlNode root = doc != null ? doc.RootElement() : null;
+        XmlDocument? doc = this.TryLoadXml(OoxmlPackage.RelsPathFor(owner), false);
+        XmlNode? root = doc != null ? doc.RootElement() : null;
         if (root == null) { return rels; }
+        PptxPackage? pkg = this.package;
         string dir = PptxReader.DirName(owner);
         List<XmlNode> items = root.Elements("Relationship");
         for (int i = 0; i < items.Count; i = i + 1) {
@@ -1408,20 +1420,22 @@ public partial class PptxReader {
             if (id.Length == 0 || target.Length == 0 || rels.ContainsKey(id)) { continue; }
             string resolved = mode == "External" ? target : PptxReader.ResolvePath(dir, target);
             rels.Add(id, new PptRel(id, PptxReader.TailOf(type), target, resolved, mode));
-            if (recordIds && mode != "External") { this.package.SetRelId(owner, resolved, id); }
+            if (recordIds && mode != "External" && pkg != null) { pkg.SetRelId(owner, resolved, id); }
         }
         return rels;
     }
 
     // 导入时模型为空，按 ZIP 顺序保留首个成功解压的同名图片，避免逐张扫描整个媒体表。
     private void CollectMedia(Presentation pres, List<ZipEntry> entries) {
+        PptxPackage? pkg = this.package;
+        if (pkg == null) { return; }
         Dictionary<string, bool> seen = new Dictionary<string, bool>();
         for (int i = 0; i < entries.Count; i = i + 1) {
             ZipEntry e = entries[i];
             if (e.isDirectory || !e.name.StartsWith("ppt/media/") || seen.ContainsKey(e.name)) { continue; }
             string ext = PptxXml.ExtOf(e.name);
             if (PptxXml.IsAudioExt(ext)) { continue; }
-            byte[] bytes = this.package.PartBytes(e.name);
+            byte[]? bytes = pkg.PartBytes(e.name);
             if (bytes == null) {
                 this.Warn("media: 解压失败或超出安全预算（" + e.name + "）");
                 continue;
@@ -1437,16 +1451,16 @@ public partial class PptxReader {
         return type;
     }
 
-    private static PptRel FindRelByType(Dictionary<string, PptRel> rels, string typeTail) {
+    private static PptRel? FindRelByType(Dictionary<string, PptRel> rels, string typeTail) {
         foreach (string k in rels) {
-            PptRel rel = null;
+            PptRel rel;
             if (rels.TryGetValue(k, out rel) && rel.type == typeTail) { return rel; }
         }
         return null;
     }
 
     private static string FindTargetByType(XmlDocument relsDoc, string typeTail) {
-        XmlNode root = relsDoc.RootElement();
+        XmlNode? root = relsDoc.RootElement();
         if (root == null) { return ""; }
         List<XmlNode> items = root.Elements("Relationship");
         for (int i = 0; i < items.Count; i = i + 1) {
@@ -1466,19 +1480,20 @@ public partial class PptxReader {
     // 容错顺序：① 任意带前缀的 *:id 属性（标准 r:id；非标准前缀同本地名命中）；
     // ② 无前缀 id 的值恰为关系表键时按关系处理（数值 id 不会撞键）。
     private static string PathOfRid(XmlNode n, Dictionary<string, PptRel> rels) {
-        if (n.attrs != null) {
-            for (int i = 0; i < n.attrs.Count; i = i + 1) {
-                string an = n.attrs[i].name;
+        List<XmlAttribute>? attrs = n.attrs;
+        if (attrs != null) {
+            for (int i = 0; i < attrs.Count; i = i + 1) {
+                string an = attrs[i].name;
                 int colon = an.LastIndexOf(":");
                 if (colon >= 0 && XmlNode.LocalNameOf(an) == "id") {
-                    PptRel rel = null;
-                    if (rels.TryGetValue(n.attrs[i].value, out rel)) { return rel.mode == "External" ? "" : rel.resolved; }
+                    PptRel rel;
+                    if (rels.TryGetValue(attrs[i].value, out rel)) { return rel.mode == "External" ? "" : rel.resolved; }
                 }
             }
         }
-        string bare = n.Attr("id");
+        string? bare = n.Attr("id");
         if (bare != null && bare.Length > 0) {
-            PptRel rel2 = null;
+            PptRel rel2;
             if (rels.TryGetValue(bare, out rel2)) { return rel2.mode == "External" ? "" : rel2.resolved; }
         }
         return "";

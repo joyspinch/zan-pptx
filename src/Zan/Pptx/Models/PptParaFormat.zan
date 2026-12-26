@@ -61,8 +61,8 @@ public class PptParaFormat {
     // 默认制表位间距（a:pPr/@defTabSz，EMU；0=未设置）。
     public int defTabSz;
     // 自定义制表位列表（a:pPr/a:tabLst/a:tab：位置 EMU + 对齐 "l"|"ctr"|"r"|"dec"）。
-    public List<int> tabPosEmu;
-    public List<string> tabAlgn;
+    public List<int>? tabPosEmu;
+    public List<string>? tabAlgn;
     // 字体垂直对齐（a:pPr/@fontAlgn：""|"auto"|"t"|"ctr"|"base"|"b"）。
     public string fontAlgn;
     // 右到左书写方向（a:pPr/@rtl；三态）。
@@ -126,7 +126,8 @@ public class PptParaFormat {
         if (!this.buClr.IsNone()) { return true; }
         if (this.buSzPct > 0 || this.buSzPts > 0) { return true; }
         if (this.buFont.Length > 0) { return true; }
-        if (this.tabPosEmu != null && this.tabPosEmu.Count > 0) { return true; }
+        List<int>? tpe = this.tabPosEmu;
+        if (tpe != null && tpe.Count > 0) { return true; }
         return false;
     }
 
@@ -144,8 +145,9 @@ public class PptParaFormat {
     }
 
     public string TabAlgnAt(int idx) {
-        if (this.tabAlgn != null && idx >= 0 && idx < this.tabAlgn.Count) {
-            return this.tabAlgn[idx];
+        List<string>? ta = this.tabAlgn;
+        if (ta != null && idx >= 0 && idx < ta.Count) {
+            return ta[idx];
         }
         return "l";
     }
@@ -185,13 +187,16 @@ public class PptParaFormat {
         f.eaLnBrk = this.eaLnBrk;
         f.latinLnBrk = this.latinLnBrk;
         f.hangingPunct = this.hangingPunct;
-        if (this.tabPosEmu != null && this.tabPosEmu.Count > 0) {
-            f.tabPosEmu = new List<int>();
-            f.tabAlgn = new List<string>();
-            for (int i = 0; i < this.tabPosEmu.Count; i = i + 1) {
-                f.tabPosEmu.Add(this.tabPosEmu[i]);
-                f.tabAlgn.Add(this.TabAlgnAt(i));
+        List<int>? tpe = this.tabPosEmu;
+        if (tpe != null && tpe.Count > 0) {
+            List<int> ntpe = new List<int>();
+            List<string> nta = new List<string>();
+            for (int i = 0; i < tpe.Count; i = i + 1) {
+                ntpe.Add(tpe[i]);
+                nta.Add(this.TabAlgnAt(i));
             }
+            f.tabPosEmu = ntpe;
+            f.tabAlgn = nta;
         }
         return f;
     }
@@ -303,10 +308,12 @@ public class PptParaFormat {
 
     public PptParaFormat AddTabStop(int posEmu, string algn) {
         if (posEmu <= 0) { return this; }
-        if (this.tabPosEmu == null) { this.tabPosEmu = new List<int>(); }
-        if (this.tabAlgn == null) { this.tabAlgn = new List<string>(); }
-        this.tabPosEmu.Add(posEmu);
-        this.tabAlgn.Add((algn != null && algn.Length > 0) ? algn : "l");
+        List<int>? tpe = this.tabPosEmu;
+        if (tpe == null) { tpe = new List<int>(); this.tabPosEmu = tpe; }
+        List<string>? ta = this.tabAlgn;
+        if (ta == null) { ta = new List<string>(); this.tabAlgn = ta; }
+        tpe.Add(posEmu);
+        ta.Add((algn != null && algn.Length > 0) ? algn : "l");
         return this;
     }
 

@@ -47,7 +47,7 @@ public class Presentation {
     public string docSubject;
     public string docKeywords;
     public bool corePropsModified;
-    internal PptxPackage sourcePackage;
+    internal PptxPackage? sourcePackage;
 
     public Presentation() {
         this.slideW = 12192000;
@@ -73,6 +73,7 @@ public class Presentation {
         this.docSubject = "";
         this.docKeywords = "";
         this.corePropsModified = false;
+        this.sourcePackage = null;
     }
 
     public bool HasCoreProperties() {
@@ -91,7 +92,7 @@ public class Presentation {
 
     // 登记媒体（path 已存在时不重复——同一图片被多页引用只落一份字节）。
     public PptImage AddImage(string path, string contentType, byte[] data) {
-        PptImage have = this.FindImage(path);
+        PptImage? have = this.FindImage(path);
         if (have != null) { return have; }
         PptImage img = new PptImage(path, contentType, data);
         this.images.Add(img);
@@ -99,7 +100,7 @@ public class Presentation {
     }
 
     // 按路径找媒体（可空）。
-    public PptImage FindImage(string path) {
+    public PptImage? FindImage(string path) {
         for (int i = 0; i < this.images.Count; i = i + 1) {
             if (this.images[i].path == path) { return this.images[i]; }
         }
@@ -117,7 +118,7 @@ public class Presentation {
     }
 
     // 按 id 找布局（可空；找不到 = slide 的 layoutId 悬空）。
-    public PptSlideLayout FindLayout(long id) {
+    public PptSlideLayout? FindLayout(long id) {
         for (int i = 0; i < this.layouts.Count; i = i + 1) {
             if (this.layouts[i].id == id) { return this.layouts[i]; }
         }
@@ -125,7 +126,7 @@ public class Presentation {
     }
 
     // 按 id 找母版（可空）。
-    public PptSlideMaster FindMaster(long id) {
+    public PptSlideMaster? FindMaster(long id) {
         for (int i = 0; i < this.masters.Count; i = i + 1) {
             if (this.masters[i].id == id) { return this.masters[i]; }
         }
@@ -162,7 +163,7 @@ public class Presentation {
         if (zeroBasedIndex == 0) { return true; }
         Slide s = this.slides[zeroBasedIndex];
         if (s != null && s.layoutId >= 0) {
-            PptSlideLayout lay = this.FindLayout(s.layoutId);
+            PptSlideLayout? lay = this.FindLayout(s.layoutId);
             if (lay != null && lay.name != null) {
                 string low = lay.name.ToLower();
                 if (low == "title slide" || low == "title" || low == "标题幻灯片") { return true; }
@@ -182,19 +183,20 @@ public class Presentation {
         if (slide == null || slide.shapes == null || phType == null || phType.Length == 0) { return false; }
         for (int i = 0; i < slide.shapes.Count; i = i + 1) {
             PptShape sp = slide.shapes[i];
-            if (sp != null && sp.ph != null && sp.ph.type == phType) { return true; }
+            PptPhRef? spPh = sp != null ? sp.ph : null;
+            if (spPh != null && spPh.type == phType) { return true; }
         }
         return false;
     }
 
-    public static Presentation LoadBytes(byte[] data, out string error) {
+    public static Presentation? LoadBytes(byte[] data, out string error) {
         PptxReader r = new PptxReader();
-        Presentation pres = r.Load(data);
+        Presentation? pres = r.Load(data);
         error = r.error == null ? "" : r.error;
         return pres;
     }
 
-    public static Presentation Load(string path, out string error) {
+    public static Presentation? Load(string path, out string error) {
         error = "";
         if (path == null || path == "" || !File.Exists(path)) {
             error = "演示文稿路径不存在";
@@ -211,7 +213,8 @@ public class Presentation {
     public byte[] ToBytes() {
         PptxWriter w = new PptxWriter();
         w.package = this.sourcePackage;
-        return w.Save(this);
+        byte[]? data = w.Save(this);
+        return data == null ? new byte[0] : data;
     }
 
     public bool Save(string path, out string error) {
