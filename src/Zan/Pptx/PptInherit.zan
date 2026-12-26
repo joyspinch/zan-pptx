@@ -59,7 +59,7 @@ public class PptInherit {
     }
 
     // slide 关联的布局（可空；layoutId < 0 = 未关联，严格返回 null——不静默兜底）。
-    public static PptSlideLayout FindLayoutOfSlide(Presentation pres, Slide slide) {
+    public static PptSlideLayout FindLayoutOfSlide(Presentation pres, Slide? slide) {
         if (pres == null || slide == null || slide.layoutId < 0) { return null; }
         return pres.FindLayout(slide.layoutId);
     }
@@ -79,7 +79,7 @@ public class PptInherit {
 
     // 有效配色映射表：master.clrMap（回退 pres.masterClrMap）→ layout.clrMapOvr → slide.clrMapOvr。
     // 供 UI（PresShell）与 PDF（PptxPdfExporter）共用，确保带 p:clrMapOvr 的幻灯片着色一致。
-    public static Dictionary<string, string> EffectiveClrMap(Presentation pres, Slide slide) {
+    public static Dictionary<string, string> EffectiveClrMap(Presentation pres, Slide? slide) {
         if (pres == null) { return null; }
         PptSlideLayout lay = slide != null ? PptInherit.FindLayoutOfSlide(pres, slide) : null;
         PptSlideMaster mst = lay != null ? PptInherit.FindMasterOfLayout(pres, lay)
@@ -94,7 +94,7 @@ public class PptInherit {
         Dictionary<string, string> merged = new Dictionary<string, string>();
         PptInherit.CopyClrMap(baseMap, merged);
         if (hasLayOvr) { PptInherit.CopyClrMap(lay.clrMapOvr, merged); }
-        if (hasSldOvr) { PptInherit.CopyClrMap(slide.clrMapOvr, merged); }
+        if (hasSldOvr && slide != null) { PptInherit.CopyClrMap(slide.clrMapOvr, merged); }
         return merged;
     }
 
@@ -108,7 +108,7 @@ public class PptInherit {
 
     // 有效位置尺寸：自身 xfrm → 布局占位符 xfrm → 母版占位符 xfrm → null。
     // 返回的可能是形状自己的对象（调用方不得就地改）——要改先 Clone。
-    public static PptXfrm EffectiveXfrm(Presentation pres, Slide slide, PptShape sp) {
+    public static PptXfrm EffectiveXfrm(Presentation pres, Slide? slide, PptShape sp) {
         if (sp == null) { return null; }
         if (sp.xfrm != null) { return sp.xfrm; }
         if (sp.ph == null) { return null; }
@@ -136,7 +136,7 @@ public class PptInherit {
 
     // 有效文本体：自身有文本 → 布局占位符有文本 → 母版占位符有文本 → null。
     // 返回的可能是形状自己的对象（调用方不得就地改段落序列）。
-    public static PptTextBody EffectiveTextBody(Presentation pres, Slide slide, PptShape sp) {
+    public static PptTextBody EffectiveTextBody(Presentation pres, Slide? slide, PptShape sp) {
         if (sp == null) { return null; }
         if (sp.HasText()) { return sp.txBody; }
         if (sp.ph == null) { return null; }
@@ -265,7 +265,7 @@ public class PptInherit {
     // 渲染专用有效文本体：在 EffectiveTextBody 基础上按
     // 形状 lstStyle → 布局占位符 lstStyle → 母版占位符 lstStyle → 母版 p:txStyles（title/body/other）
     // 级联补齐缺省字号/粗斜体/主题色/字体/对齐/缩进/段距/项目符号。原始模型不被就地修改，透传写回零污染。
-    public static PptTextBody ResolveEffectiveTextBody(Presentation pres, Slide slide, PptShape sp) {
+    public static PptTextBody ResolveEffectiveTextBody(Presentation pres, Slide? slide, PptShape sp) {
         PptTextBody raw = PptInherit.EffectiveTextBody(pres, slide, sp);
         if (raw == null || pres == null || raw.paras == null || raw.paras.Count == 0) { return raw; }
         PptSlideLayout lay = slide != null ? PptInherit.FindLayoutOfSlide(pres, slide) : null;

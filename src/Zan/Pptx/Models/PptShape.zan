@@ -181,6 +181,10 @@ public class PptShape {
         if (this.txBody == null) { return false; }
         return this.txBody.paras.Count > 0;
     }
+
+    public void ClearXfrm() {
+        this.xfrm = null;
+    }
 }
 
 // 原生 PPT 表格单元格（a:tc）。
