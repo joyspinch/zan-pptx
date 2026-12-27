@@ -947,11 +947,17 @@ public partial class PptxWriter {
 
     // 一条关系（id/type/target/mode）。
     private void AppendRelXml(StringBuilder sb, string id, string type, string target, string mode) {
-        sb.Append("<Relationship Id=\"" + PptxWriter.EscAttrV(id) +
-            "\" Type=\"" + PptxWriter.EscAttrV(type) +
-            "\" Target=\"" + PptxWriter.EscAttrV(target) + "\"");
+        sb.Append("<Relationship Id=\"");
+        PptxWriter.AppendEscAttr(sb, id);
+        sb.Append("\" Type=\"");
+        PptxWriter.AppendEscAttr(sb, type);
+        sb.Append("\" Target=\"");
+        PptxWriter.AppendEscAttr(sb, target);
+        sb.Append("\"");
         if (mode.Length > 0) {
-            sb.Append(" TargetMode=\"" + PptxWriter.EscAttrV(mode) + "\"");
+            sb.Append(" TargetMode=\"");
+            PptxWriter.AppendEscAttr(sb, mode);
+            sb.Append("\"");
         }
         sb.Append("/>");
     }
@@ -1011,18 +1017,24 @@ public partial class PptxWriter {
             if (!seenWav) { exts.Add("wav"); }
         }
         for (int i = 0; i < exts.Count; i = i + 1) {
-            sb.Append("<Default Extension=\"" + PptxWriter.EscAttrV(exts[i]) + "\" ContentType=\"" +
-                PptxWriter.EscAttrV(PptxXml.ContentTypeOf(exts[i])) + "\"/>");
+            sb.Append("<Default Extension=\"");
+            PptxWriter.AppendEscAttr(sb, exts[i]);
+            sb.Append("\" ContentType=\"");
+            PptxWriter.AppendEscAttr(sb, PptxXml.ContentTypeOf(exts[i]));
+            sb.Append("\"/>");
         }
-        sb.Append("<Override PartName=\"/" + PptxWriter.EscAttrV(presPath) +
-            "\" ContentType=\"application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml\"/>");
+        sb.Append("<Override PartName=\"/");
+        PptxWriter.AppendEscAttr(sb, presPath);
+        sb.Append("\" ContentType=\"application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml\"/>");
         for (int i = 0; i < masterPaths.Count; i = i + 1) {
-            sb.Append("<Override PartName=\"/" + PptxWriter.EscAttrV(masterPaths[i]) +
-                "\" ContentType=\"application/vnd.openxmlformats-officedocument.presentationml.slideMaster+xml\"/>");
+            sb.Append("<Override PartName=\"/");
+            PptxWriter.AppendEscAttr(sb, masterPaths[i]);
+            sb.Append("\" ContentType=\"application/vnd.openxmlformats-officedocument.presentationml.slideMaster+xml\"/>");
         }
         for (int i = 0; i < layoutPaths.Count; i = i + 1) {
-            sb.Append("<Override PartName=\"/" + PptxWriter.EscAttrV(layoutPaths[i]) +
-                "\" ContentType=\"application/vnd.openxmlformats-officedocument.presentationml.slideLayout+xml\"/>");
+            sb.Append("<Override PartName=\"/");
+            PptxWriter.AppendEscAttr(sb, layoutPaths[i]);
+            sb.Append("\" ContentType=\"application/vnd.openxmlformats-officedocument.presentationml.slideLayout+xml\"/>");
         }
         for (int i = 0; i < slidePaths.Count; i = i + 1) {
             sb.Append("<Override PartName=\"/" + PptxWriter.EscAttrV(slidePaths[i]) +
@@ -1196,8 +1208,8 @@ public partial class PptxWriter {
             }
             emittedMids[mid] = true;
             usedMids[mid] = true;
-            sb.Append("<p:sldMasterId id=\"" + mid.ToString() + "\" r:id=\"" +
-                presNeeds[pres.slides.Count + i].assigned + "\"/>");
+            sb.Append("<p:sldMasterId id=\"").Append(mid).Append("\" r:id=\"")
+                .Append(presNeeds[pres.slides.Count + i].assigned).Append("\"/>");
         }
         sb.Append("</p:sldMasterIdLst>");
         sb.Append(raw.At(1));
@@ -1220,14 +1232,14 @@ public partial class PptxWriter {
             }
             emittedSids[sid] = true;
             usedSids[sid] = true;
-            sb.Append("<p:sldId id=\"" + sid.ToString() + "\" r:id=\"" +
-                presNeeds[i].assigned + "\"/>");
+            sb.Append("<p:sldId id=\"").Append(sid).Append("\" r:id=\"")
+                .Append(presNeeds[i].assigned).Append("\"/>");
         }
         sb.Append("</p:sldIdLst>");
         sb.Append(raw.At(2));
-        sb.Append("<p:sldSz cx=\"" + pres.slideW.ToString() + "\" cy=\"" + pres.slideH.ToString() + "\"/>");
+        sb.Append("<p:sldSz cx=\"").Append(pres.slideW).Append("\" cy=\"").Append(pres.slideH).Append("\"/>");
         sb.Append(raw.At(3));
-        sb.Append("<p:notesSz cx=\"" + pres.notesW.ToString() + "\" cy=\"" + pres.notesH.ToString() + "\"/>");
+        sb.Append("<p:notesSz cx=\"").Append(pres.notesW).Append("\" cy=\"").Append(pres.notesH).Append("\"/>");
         sb.Append(PptxWriter.MergeHeaderFooterExt(raw.At(4), PptxWriter.HeaderFooterExtXml(pres)));
         sb.Append("</p:presentation>");
         return sb.ToString();
@@ -1282,8 +1294,8 @@ public partial class PptxWriter {
             }
             emittedLids[lid] = true;
             usedLids[lid] = true;
-            sb.Append("<p:sldLayoutId id=\"" + lid.ToString() + "\" r:id=\"" +
-                mNeeds[i].assigned + "\"/>");
+            sb.Append("<p:sldLayoutId id=\"").Append(lid).Append("\" r:id=\"")
+                .Append(mNeeds[i].assigned).Append("\"/>");
         }
         sb.Append("</p:sldLayoutIdLst>");
         sb.Append(m.raw.At(3));
@@ -1334,13 +1346,17 @@ public partial class PptxWriter {
     // p:sld（透传路径）：形状树 + 原 clrMapOvr + 根级未建模子元素。
     private string SlideXmlWithPackage(Presentation pres, Slide slide, string sPath) {
         PptxPackage? pkg = this.package;
-        StringBuilder sb = new StringBuilder();
+        StringBuilder sb = new StringBuilder(2048 + slide.shapes.Count * 512);
         sb.Append(PptxWriter.Head());
-        sb.Append("<p:sld" + PptxWriter.RootAttrs() +
-            PptxWriter.SyncSlideShow(PptxWriter.SyncShowMasterSp(pkg != null ? pkg.RootAttrExtras(sPath) : "", slide.showMasterSp), slide.hidden) + ">");
+        sb.Append("<p:sld").Append(PptxWriter.RootAttrs())
+            .Append(PptxWriter.SyncSlideShow(PptxWriter.SyncShowMasterSp(pkg != null ? pkg.RootAttrExtras(sPath) : "", slide.showMasterSp), slide.hidden)).Append(">");
         sb.Append(slide.sldRaw.At(0));
         sb.Append("<p:cSld");
-        if (slide.name.Length > 0) { sb.Append(" name=\"" + PptxWriter.EscAttrV(slide.name) + "\""); }
+        if (slide.name.Length > 0) {
+            sb.Append(" name=\"");
+            PptxWriter.AppendEscAttr(sb, slide.name);
+            sb.Append("\"");
+        }
         sb.Append(">");
         string raw0 = slide.cSldRaw.At(0);
         bool bgChanged = slide.bgDirty
@@ -1431,28 +1447,33 @@ public partial class PptxWriter {
             if (!seenWav2) { exts.Add("wav"); }
         }
         for (int i = 0; i < exts.Count; i = i + 1) {
-            sb.Append("<Default Extension=\"" + PptxWriter.EscAttrV(exts[i]) + "\" ContentType=\"" +
-                PptxWriter.EscAttrV(PptxXml.ContentTypeOf(exts[i])) + "\"/>");
+            sb.Append("<Default Extension=\"");
+            PptxWriter.AppendEscAttr(sb, exts[i]);
+            sb.Append("\" ContentType=\"");
+            PptxWriter.AppendEscAttr(sb, PptxXml.ContentTypeOf(exts[i]));
+            sb.Append("\"/>");
         }
         sb.Append("<Override PartName=\"/ppt/presentation.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml\"/>");
         sb.Append("<Override PartName=\"/ppt/slideMasters/slideMaster1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.presentationml.slideMaster+xml\"/>");
         for (int i = 0; i < layoutsOut.Count; i = i + 1) {
-            sb.Append("<Override PartName=\"/ppt/slideLayouts/slideLayout" + (i + 1).ToString() +
-                ".xml\" ContentType=\"application/vnd.openxmlformats-officedocument.presentationml.slideLayout+xml\"/>");
+            sb.Append("<Override PartName=\"/ppt/slideLayouts/slideLayout").Append(i + 1)
+                .Append(".xml\" ContentType=\"application/vnd.openxmlformats-officedocument.presentationml.slideLayout+xml\"/>");
         }
         for (int i = 0; i < pres.slides.Count; i = i + 1) {
-            sb.Append("<Override PartName=\"/ppt/slides/slide" + (i + 1).ToString() +
-                ".xml\" ContentType=\"application/vnd.openxmlformats-officedocument.presentationml.slide+xml\"/>");
+            sb.Append("<Override PartName=\"/ppt/slides/slide").Append(i + 1)
+                .Append(".xml\" ContentType=\"application/vnd.openxmlformats-officedocument.presentationml.slide+xml\"/>");
         }
         if (notePaths != null) {
             for (int i = 0; i < notePaths.Count; i = i + 1) {
-                sb.Append("<Override PartName=\"/" + PptxWriter.EscAttrV(notePaths[i]) +
-                    "\" ContentType=\"application/vnd.openxmlformats-officedocument.presentationml.notesSlide+xml\"/>");
+                sb.Append("<Override PartName=\"/");
+                PptxWriter.AppendEscAttr(sb, notePaths[i]);
+                sb.Append("\" ContentType=\"application/vnd.openxmlformats-officedocument.presentationml.notesSlide+xml\"/>");
             }
         }
         for (int i = 0; i < this.chartPaths.Count; i = i + 1) {
-            sb.Append("<Override PartName=\"/" + PptxWriter.EscAttrV(this.chartPaths[i]) +
-                "\" ContentType=\"application/vnd.openxmlformats-officedocument.drawingml.chart+xml\"/>");
+            sb.Append("<Override PartName=\"/");
+            PptxWriter.AppendEscAttr(sb, this.chartPaths[i]);
+            sb.Append("\" ContentType=\"application/vnd.openxmlformats-officedocument.drawingml.chart+xml\"/>");
         }
         sb.Append("<Override PartName=\"/ppt/theme/theme1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.theme+xml\"/>");
         if (pres.HasCoreProperties()) {
@@ -1482,11 +1503,11 @@ public partial class PptxWriter {
     private string PresentationXml(Presentation pres) {
         StringBuilder sb = new StringBuilder();
         sb.Append(PptxWriter.Head());
-        sb.Append("<p:presentation" + PptxWriter.RootAttrs() + PptxWriter.FirstSlideAttr(pres) + ">");
+        sb.Append("<p:presentation").Append(PptxWriter.RootAttrs()).Append(PptxWriter.FirstSlideAttr(pres)).Append(">");
         sb.Append("<p:sldMasterIdLst>");
         long mid = pres.masters.Count > 0 && pres.masters[0].id > 0
             ? pres.masters[0].id : 2147483648;
-        sb.Append("<p:sldMasterId id=\"" + mid.ToString() + "\" r:id=\"rId1\"/>");
+        sb.Append("<p:sldMasterId id=\"").Append(mid).Append("\" r:id=\"rId1\"/>");
         sb.Append("</p:sldMasterIdLst>");
         sb.Append("<p:sldIdLst>");
         Dictionary<int, bool> usedSids = new Dictionary<int, bool>();
@@ -1507,11 +1528,11 @@ public partial class PptxWriter {
             }
             emittedSids[sid] = true;
             usedSids[sid] = true;
-            sb.Append("<p:sldId id=\"" + sid.ToString() + "\" r:id=\"rId" + (i + 2).ToString() + "\"/>");
+            sb.Append("<p:sldId id=\"").Append(sid).Append("\" r:id=\"rId").Append(i + 2).Append("\"/>");
         }
         sb.Append("</p:sldIdLst>");
-        sb.Append("<p:sldSz cx=\"" + pres.slideW.ToString() + "\" cy=\"" + pres.slideH.ToString() + "\"/>");
-        sb.Append("<p:notesSz cx=\"" + pres.notesW.ToString() + "\" cy=\"" + pres.notesH.ToString() + "\"/>");
+        sb.Append("<p:sldSz cx=\"").Append(pres.slideW).Append("\" cy=\"").Append(pres.slideH).Append("\"/>");
+        sb.Append("<p:notesSz cx=\"").Append(pres.notesW).Append("\" cy=\"").Append(pres.notesH).Append("\"/>");
         string hfExt = PptxWriter.HeaderFooterExtXml(pres);
         if (hfExt.Length > 0) {
             sb.Append("<p:extLst>");
@@ -1526,14 +1547,14 @@ public partial class PptxWriter {
         StringBuilder sb = new StringBuilder();
         sb.Append(PptxWriter.Head());
         sb.Append("<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">");
-        sb.Append("<Relationship Id=\"rId1\" Type=\"" + PptxWriter.RNs() +
-            "/slideMaster\" Target=\"slideMasters/slideMaster1.xml\"/>");
+        sb.Append("<Relationship Id=\"rId1\" Type=\"").Append(PptxWriter.RNs())
+            .Append("/slideMaster\" Target=\"slideMasters/slideMaster1.xml\"/>");
         for (int i = 0; i < pres.slides.Count; i = i + 1) {
-            sb.Append("<Relationship Id=\"rId" + (i + 2).ToString() + "\" Type=\"" + PptxWriter.RNs() +
-                "/slide\" Target=\"slides/slide" + (i + 1).ToString() + ".xml\"/>");
+            sb.Append("<Relationship Id=\"rId").Append(i + 2).Append("\" Type=\"").Append(PptxWriter.RNs())
+                .Append("/slide\" Target=\"slides/slide").Append(i + 1).Append(".xml\"/>");
         }
-        sb.Append("<Relationship Id=\"rId" + (pres.slides.Count + 2).ToString() + "\" Type=\"" +
-            PptxWriter.RNs() + "/theme\" Target=\"theme/theme1.xml\"/>");
+        sb.Append("<Relationship Id=\"rId").Append(pres.slides.Count + 2).Append("\" Type=\"")
+            .Append(PptxWriter.RNs()).Append("/theme\" Target=\"theme/theme1.xml\"/>");
         sb.Append("</Relationships>");
         return sb.ToString();
     }
@@ -1590,10 +1611,12 @@ public partial class PptxWriter {
         if (sph != null) {
             sb.Append("<p:ph");
             if (sph.type.Length > 0) {
-                sb.Append(" type=\"" + PptxWriter.EscAttrV(sph.type) + "\"");
+                sb.Append(" type=\"");
+                PptxWriter.AppendEscAttr(sb, sph.type);
+                sb.Append("\"");
             }
             if (sph.idx >= 0) {
-                sb.Append(" idx=\"" + sph.idx.ToString() + "\"");
+                sb.Append(" idx=\"").Append(sph.idx).Append("\"");
             }
             sb.Append(this.RawExtra(s.phAttrs));
             sb.Append("/>");
@@ -1652,12 +1675,14 @@ public partial class PptxWriter {
         if (root == null) {
             return gradXml + rawExtra + shdwXml;
         }
-        List<XmlNode> kids = root.ElementChildren();
+        List<XmlNode>? kids = root.children;
+        if (kids == null) { return gradXml + rawExtra + shdwXml; }
         StringBuilder outSb = new StringBuilder();
         bool gradDone = gradXml.Length == 0;
         bool shdwDone = shdwXml.Length == 0;
         for (int i = 0; i < kids.Count; i = i + 1) {
             XmlNode kn = kids[i];
+            if (kn.kind != 0) { continue; }
             string ln = kn.LocalName();
             if (stripGrad && ln == "gradFill") {
                 continue;
@@ -1674,11 +1699,13 @@ public partial class PptxWriter {
                 gradDone = true;
             }
             if (stripShdw && ln == "effectLst") {
-                List<XmlNode> eKids = kn.ElementChildren();
+                List<XmlNode>? eKids = kn.children;
                 StringBuilder keepEff = new StringBuilder();
-                for (int ei = 0; ei < eKids.Count; ei = ei + 1) {
-                    if (eKids[ei].LocalName() == "outerShdw") { continue; }
-                    XmlDocument.WriteNode(keepEff, eKids[ei], 0, false);
+                if (eKids != null) {
+                    for (int ei = 0; ei < eKids.Count; ei = ei + 1) {
+                        if (eKids[ei].kind != 0 || eKids[ei].LocalName() == "outerShdw") { continue; }
+                        XmlDocument.WriteNode(keepEff, eKids[ei], 0, false);
+                    }
                 }
                 if (keepEff.Length > 0) {
                     outSb.Append("<a:effectLst>");
@@ -1689,11 +1716,13 @@ public partial class PptxWriter {
             }
             if (shdwXml.Length > 0 && ln == "effectLst") {
                 if (!shdwDone) {
-                    List<XmlNode> eKids = kn.ElementChildren();
+                    List<XmlNode>? eKids = kn.children;
                     StringBuilder keepEff = new StringBuilder();
-                    for (int ei = 0; ei < eKids.Count; ei = ei + 1) {
-                        if (eKids[ei].LocalName() == "outerShdw") { continue; }
-                        XmlDocument.WriteNode(keepEff, eKids[ei], 0, false);
+                    if (eKids != null) {
+                        for (int ei = 0; ei < eKids.Count; ei = ei + 1) {
+                            if (eKids[ei].kind != 0 || eKids[ei].LocalName() == "outerShdw") { continue; }
+                            XmlDocument.WriteNode(keepEff, eKids[ei], 0, false);
+                        }
                     }
                     if (keepEff.Length > 0) {
                         string innerShdw = shdwXml;

@@ -104,10 +104,13 @@ public partial class PptxWriter {
                 if (!s.gradEndColor.IsNone()) { endC = s.gradEndColor; }
                 int ang60k = (s.gradAngleDeg % 360) * 60000;
                 if (ang60k < 0) { ang60k = ang60k + 21600000; }
-                gradXml = "<a:gradFill><a:gsLst><a:gs pos=\"0\"><a:srgbClr val=\""
-                    + PptxWriter.RgbHex(s.gradStartColor) + "\"/></a:gs><a:gs pos=\"100000\"><a:srgbClr val=\""
-                    + PptxWriter.RgbHex(endC) + "\"/></a:gs></a:gsLst><a:lin ang=\""
-                    + ang60k.ToString() + "\" scaled=\"1\"/></a:gradFill>";
+                StringBuilder gsb = new StringBuilder(160);
+                gsb.Append("<a:gradFill><a:gsLst><a:gs pos=\"0\"><a:srgbClr val=\"");
+                PptxWriter.AppendHex6(gsb, s.gradStartColor);
+                gsb.Append("\"/></a:gs><a:gs pos=\"100000\"><a:srgbClr val=\"");
+                PptxWriter.AppendHex6(gsb, endC);
+                gsb.Append("\"/></a:gs></a:gsLst><a:lin ang=\"").Append(ang60k).Append("\" scaled=\"1\"/></a:gradFill>");
+                gradXml = gsb.ToString();
             }
             string shdwXml = "";
             if (needShdw) {
@@ -119,11 +122,13 @@ public partial class PptxWriter {
                 if (!s.shadowColor.IsNone()) { sc = s.shadowColor; }
                 int alphaPct = (((sc.value >> 24) & 255) * 100000) / 255;
                 if (alphaPct <= 0) { alphaPct = 40000; }
-                shdwXml = "<a:effectLst><a:outerShdw blurRad=\"" + blurEmu.ToString()
-                    + "\" dist=\"" + distEmu.ToString() + "\" dir=\"" + dir60k.ToString()
-                    + "\" algn=\"tl\"><a:srgbClr val=\"" + PptxWriter.RgbHex(sc)
-                    + "\"><a:alpha val=\"" + alphaPct.ToString()
-                    + "\"/></a:srgbClr></a:outerShdw></a:effectLst>";
+                StringBuilder ssb = new StringBuilder(192);
+                ssb.Append("<a:effectLst><a:outerShdw blurRad=\"").Append(blurEmu)
+                    .Append("\" dist=\"").Append(distEmu).Append("\" dir=\"").Append(dir60k)
+                    .Append("\" algn=\"tl\"><a:srgbClr val=\"");
+                PptxWriter.AppendHex6(ssb, sc);
+                ssb.Append("\"><a:alpha val=\"").Append(alphaPct).Append("\"/></a:srgbClr></a:outerShdw></a:effectLst>");
+                shdwXml = ssb.ToString();
             }
             string lnXml = "";
             if (needLn) {
@@ -406,9 +411,11 @@ public partial class PptxWriter {
             if (root == null) { return; }
             StringBuilder sbBefore = new StringBuilder();
             StringBuilder sbAfter = new StringBuilder();
-            List<XmlNode> kids = root.ElementChildren();
+            List<XmlNode>? kids = root.children;
+            if (kids == null) { return; }
             for (int i = 0; i < kids.Count; i = i + 1) {
                 XmlNode n = kids[i];
+                if (n.kind != 0) { continue; }
                 string ln = n.LocalName();
                 if (ln == "buClr" || ln == "buClrTx" || ln == "buSzNone" || ln == "buSzPct"
                     || ln == "buSzPts" || ln == "buFontTx" || ln == "buFont") {
@@ -820,9 +827,11 @@ public partial class PptxWriter {
             XmlDocument doc = XmlDocument.Parse(wrapped);
             XmlNode? root = doc.RootElement();
             if (root == null) { return xml; }
-            List<XmlNode> kids = root.ElementChildren();
+            List<XmlNode>? kids = root.children;
+            if (kids == null) { return ""; }
             StringBuilder sb = new StringBuilder();
             for (int i = 0; i < kids.Count; i = i + 1) {
+                if (kids[i].kind != 0) { continue; }
                 string ln = kids[i].LocalName();
                 if (ln == "noFill" || ln == "solidFill" || ln == "gradFill"
                     || ln == "blipFill" || ln == "pattFill" || ln == "grpFill") {
@@ -844,10 +853,11 @@ public partial class PptxWriter {
             XmlDocument doc = XmlDocument.Parse(wrapped);
             XmlNode? root = doc.RootElement();
             if (root == null) { return xml; }
-            List<XmlNode> kids = root.ElementChildren();
+            List<XmlNode>? kids = root.children;
+            if (kids == null) { return ""; }
             StringBuilder sb = new StringBuilder();
             for (int i = 0; i < kids.Count; i = i + 1) {
-                if (kids[i].LocalName() == "highlight") { continue; }
+                if (kids[i].kind != 0 || kids[i].LocalName() == "highlight") { continue; }
                 XmlDocument.WriteNode(sb, kids[i], 0, false);
             }
             return sb.ToString();
@@ -878,7 +888,7 @@ public partial class PptxWriter {
         sb.Append("<p:sldLayoutIdLst>");
         for (int i = 0; i < layoutsOut.Count; i = i + 1) {
             long lid = layoutsOut[i].id > 0 ? layoutsOut[i].id : 2147483649 + i;
-            sb.Append("<p:sldLayoutId id=\"" + lid.ToString() + "\" r:id=\"rId" + (i + 1).ToString() + "\"/>");
+            sb.Append("<p:sldLayoutId id=\"").Append(lid).Append("\" r:id=\"rId").Append(i + 1).Append("\"/>");
         }
         sb.Append("</p:sldLayoutIdLst>");
         sb.Append("</p:sldMaster>");
@@ -905,18 +915,20 @@ public partial class PptxWriter {
         sb.Append(PptxWriter.Head());
         sb.Append("<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">");
         for (int i = 0; i < layoutsOut.Count; i = i + 1) {
-            sb.Append("<Relationship Id=\"rId" + (i + 1).ToString() + "\" Type=\"" + PptxWriter.RNs() +
-                "/slideLayout\" Target=\"../slideLayouts/slideLayout" + (i + 1).ToString() + ".xml\"/>");
+            sb.Append("<Relationship Id=\"rId").Append(i + 1).Append("\" Type=\"").Append(PptxWriter.RNs())
+                .Append("/slideLayout\" Target=\"../slideLayouts/slideLayout").Append(i + 1).Append(".xml\"/>");
         }
-        sb.Append("<Relationship Id=\"rId" + (layoutsOut.Count + 1).ToString() + "\" Type=\"" +
-            PptxWriter.RNs() + "/theme\" Target=\"../theme/theme1.xml\"/>");
+        sb.Append("<Relationship Id=\"rId").Append(layoutsOut.Count + 1).Append("\" Type=\"")
+            .Append(PptxWriter.RNs()).Append("/theme\" Target=\"../theme/theme1.xml\"/>");
         for (int i = 0; i < this.slideImagePathOrder.Count; i = i + 1) {
             string path = this.slideImagePathOrder[i];
             string rid = "";
             if (!this.slideImageRids.TryGetValue(path, out rid) || rid.Length == 0) { continue; }
-            sb.Append("<Relationship Id=\"" + PptxWriter.EscAttrV(rid) + "\" Type=\"" +
-                PptxWriter.RNs() + "/image\" Target=\"" +
-                PptxWriter.EscAttrV(PptxWriter.RelTarget("ppt/slideMasters/slideMaster1.xml", path)) + "\"/>");
+            sb.Append("<Relationship Id=\"");
+            PptxWriter.AppendEscAttr(sb, rid);
+            sb.Append("\" Type=\"").Append(PptxWriter.RNs()).Append("/image\" Target=\"");
+            PptxWriter.AppendEscAttr(sb, PptxWriter.RelTarget("ppt/slideMasters/slideMaster1.xml", path));
+            sb.Append("\"/>");
         }
         sb.Append("</Relationships>");
         return sb.ToString();
@@ -1209,14 +1221,14 @@ public partial class PptxWriter {
             // ECMA-376 CT_SlideTransition 不含 dur 属性；毫秒级时长须走 Office 2010 p14:dur + mc:AlternateContent。
             sb.Append("<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\">");
             sb.Append("<mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\">");
-            sb.Append("<p:transition spd=\"" + spd + "\" p14:dur=\"" + slide.transitionMs.ToString() + "\">");
+            sb.Append("<p:transition spd=\"").Append(spd).Append("\" p14:dur=\"").Append(slide.transitionMs).Append("\">");
             sb.Append(innerXml);
             sb.Append("</p:transition></mc:Choice><mc:Fallback>");
-            sb.Append("<p:transition spd=\"" + spd + "\">");
+            sb.Append("<p:transition spd=\"").Append(spd).Append("\">");
             sb.Append(innerXml);
             sb.Append("</p:transition></mc:Fallback></mc:AlternateContent>");
         } else {
-            sb.Append("<p:transition spd=\"" + spd + "\">");
+            sb.Append("<p:transition spd=\"").Append(spd).Append("\">");
             sb.Append(innerXml);
             sb.Append("</p:transition>");
         }
@@ -1247,7 +1259,7 @@ public partial class PptxWriter {
         int ctnId = 3;
         for (int gi = 0; gi < groups.Count; gi = gi + 1) {
             List<PptAnimation> grp = groups[gi];
-            sb.Append("<p:par><p:cTn id=\"" + ctnId.ToString() + "\" fill=\"hold\"><p:stCondLst><p:cond delay=\"indefinite\"/></p:stCondLst><p:childTnLst>");
+            sb.Append("<p:par><p:cTn id=\"").Append(ctnId).Append("\" fill=\"hold\"><p:stCondLst><p:cond delay=\"indefinite\"/></p:stCondLst><p:childTnLst>");
             ctnId = ctnId + 1;
             for (int ai = 0; ai < grp.Count; ai = ai + 1) {
                 PptAnimation a = grp[ai];
@@ -1262,14 +1274,16 @@ public partial class PptxWriter {
                 int dur = a.durationMs > 0 ? a.durationMs : 500;
                 int dly = a.delayMs >= 0 ? a.delayMs : 0;
                 string eff = PptAnimation.NormalizeEffect(a.effect);
-                sb.Append("<p:par><p:cTn id=\"" + ctnId.ToString() + "\" presetID=\"" + pid.ToString() +
-                    "\" presetClass=\"" + PptxWriter.EscAttrV(pcls) + "\" presetSubtype=\"0\" fill=\"hold\" nodeType=\"" + ntype + "\">");
+                sb.Append("<p:par><p:cTn id=\"").Append(ctnId).Append("\" presetID=\"").Append(pid)
+                    .Append("\" presetClass=\"");
+                PptxWriter.AppendEscAttr(sb, pcls);
+                sb.Append("\" presetSubtype=\"0\" fill=\"hold\" nodeType=\"").Append(ntype).Append("\">");
                 ctnId = ctnId + 1;
-                sb.Append("<p:stCondLst><p:cond delay=\"" + dly.ToString() + "\"/></p:stCondLst><p:childTnLst>");
+                sb.Append("<p:stCondLst><p:cond delay=\"").Append(dly).Append("\"/></p:stCondLst><p:childTnLst>");
                 if (pcls == "entr") {
-                    sb.Append("<p:set><p:cBhvr><p:cTn id=\"" + ctnId.ToString() + "\" dur=\"1\" fill=\"hold\"><p:stCondLst><p:cond delay=\"0\"/></p:stCondLst></p:cTn>");
+                    sb.Append("<p:set><p:cBhvr><p:cTn id=\"").Append(ctnId).Append("\" dur=\"1\" fill=\"hold\"><p:stCondLst><p:cond delay=\"0\"/></p:stCondLst></p:cTn>");
                     ctnId = ctnId + 1;
-                    sb.Append("<p:tgtEl><p:spTgt spid=\"" + a.targetShapeId.ToString() + "\"/></p:tgtEl><p:attrNameLst><p:attrName>style.visibility</p:attrName></p:attrNameLst></p:cBhvr><p:to><p:strVal val=\"visible\"/></p:to></p:set>");
+                    sb.Append("<p:tgtEl><p:spTgt spid=\"").Append(a.targetShapeId).Append("\"/></p:tgtEl><p:attrNameLst><p:attrName>style.visibility</p:attrName></p:attrNameLst></p:cBhvr><p:to><p:strVal val=\"visible\"/></p:to></p:set>");
                 }
                 if (eff != "appear") {
                     string flt = "fade";
@@ -1277,19 +1291,19 @@ public partial class PptxWriter {
                     else if (eff == "flyIn") { flt = "fly(bottom)"; }
                     else if (eff == "zoom") { flt = "box(in)"; }
                     string transAttr = pcls == "exit" ? "out" : "in";
-                    sb.Append("<p:animEffect transition=\"" + transAttr + "\" filter=\"" + flt + "\"><p:cBhvr><p:cTn id=\"" + ctnId.ToString() + "\" dur=\"" + dur.ToString() + "\"/>");
+                    sb.Append("<p:animEffect transition=\"").Append(transAttr).Append("\" filter=\"").Append(flt).Append("\"><p:cBhvr><p:cTn id=\"").Append(ctnId).Append("\" dur=\"").Append(dur).Append("\"/>");
                     ctnId = ctnId + 1;
-                    sb.Append("<p:tgtEl><p:spTgt spid=\"" + a.targetShapeId.ToString() + "\"/></p:tgtEl></p:cBhvr></p:animEffect>");
+                    sb.Append("<p:tgtEl><p:spTgt spid=\"").Append(a.targetShapeId).Append("\"/></p:tgtEl></p:cBhvr></p:animEffect>");
                 } else if (pcls == "emph") {
-                    sb.Append("<p:animScale><p:cBhvr><p:cTn id=\"" + ctnId.ToString() + "\" dur=\"" + dur.ToString() + "\" autoRev=\"1\"/>");
+                    sb.Append("<p:animScale><p:cBhvr><p:cTn id=\"").Append(ctnId).Append("\" dur=\"").Append(dur).Append("\" autoRev=\"1\"/>");
                     ctnId = ctnId + 1;
-                    sb.Append("<p:tgtEl><p:spTgt spid=\"" + a.targetShapeId.ToString() + "\"/></p:tgtEl></p:cBhvr><p:by x=\"115000\" y=\"115000\"/></p:animScale>");
+                    sb.Append("<p:tgtEl><p:spTgt spid=\"").Append(a.targetShapeId).Append("\"/></p:tgtEl></p:cBhvr><p:by x=\"115000\" y=\"115000\"/></p:animScale>");
                 }
                 if (pcls == "exit") {
                     int hideDelay = eff != "appear" ? dur : 0;
-                    sb.Append("<p:set><p:cBhvr><p:cTn id=\"" + ctnId.ToString() + "\" dur=\"1\" fill=\"hold\"><p:stCondLst><p:cond delay=\"" + hideDelay.ToString() + "\"/></p:stCondLst></p:cTn>");
+                    sb.Append("<p:set><p:cBhvr><p:cTn id=\"").Append(ctnId).Append("\" dur=\"1\" fill=\"hold\"><p:stCondLst><p:cond delay=\"").Append(hideDelay).Append("\"/></p:stCondLst></p:cTn>");
                     ctnId = ctnId + 1;
-                    sb.Append("<p:tgtEl><p:spTgt spid=\"" + a.targetShapeId.ToString() + "\"/></p:tgtEl><p:attrNameLst><p:attrName>style.visibility</p:attrName></p:attrNameLst></p:cBhvr><p:to><p:strVal val=\"hidden\"/></p:to></p:set>");
+                    sb.Append("<p:tgtEl><p:spTgt spid=\"").Append(a.targetShapeId).Append("\"/></p:tgtEl><p:attrNameLst><p:attrName>style.visibility</p:attrName></p:attrNameLst></p:cBhvr><p:to><p:strVal val=\"hidden\"/></p:to></p:set>");
                 }
                 sb.Append("</p:childTnLst></p:cTn></p:par>");
             }
@@ -1464,18 +1478,20 @@ public partial class PptxWriter {
         string blipAttrs = this.RawEnabled() ? p.blipAttrs : "";
         string blipInner = this.RawEnabled() ? p.blipInnerXml : "";
         string rest = this.RawEnabled() ? PptxWriter.StripSrcRectXml(p.blipFillRestXml) : "";
-        sb.Append("<p:blipFill><a:blip r:embed=\"" + PptxWriter.EscAttrV(rid) + "\"" + blipAttrs);
+        sb.Append("<p:blipFill><a:blip r:embed=\"");
+        PptxWriter.AppendEscAttr(sb, rid);
+        sb.Append("\"").Append(blipAttrs);
         if (blipInner.Length > 0) {
-            sb.Append(">" + blipInner + "</a:blip>");
+            sb.Append(">").Append(blipInner).Append("</a:blip>");
         } else {
             sb.Append("/>");
         }
         if (p.HasCrop()) {
             sb.Append("<a:srcRect");
-            if (p.cropL > 0) { sb.Append(" l=\"" + p.cropL.ToString() + "\""); }
-            if (p.cropT > 0) { sb.Append(" t=\"" + p.cropT.ToString() + "\""); }
-            if (p.cropR > 0) { sb.Append(" r=\"" + p.cropR.ToString() + "\""); }
-            if (p.cropB > 0) { sb.Append(" b=\"" + p.cropB.ToString() + "\""); }
+            if (p.cropL > 0) { sb.Append(" l=\"").Append(p.cropL).Append("\""); }
+            if (p.cropT > 0) { sb.Append(" t=\"").Append(p.cropT).Append("\""); }
+            if (p.cropR > 0) { sb.Append(" r=\"").Append(p.cropR).Append("\""); }
+            if (p.cropB > 0) { sb.Append(" b=\"").Append(p.cropB).Append("\""); }
             sb.Append("/>");
         }
         if (rest.Length > 0) {

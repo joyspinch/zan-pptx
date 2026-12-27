@@ -355,9 +355,11 @@ public partial class PptxReader {
 
     static bool IsTransitionAlternateContent(XmlNode? node) {
         if (node == null || node.LocalName() != "AlternateContent") { return false; }
-        List<XmlNode> branches = node.ElementChildren();
-        for (int i = 0; i < branches.Count; i = i + 1) {
+        List<XmlNode>? branches = node.children;
+        int bc = branches != null ? branches.Count : 0;
+        for (int i = 0; i < bc; i = i + 1) {
             XmlNode br = branches[i];
+            if (br.kind != 0) { continue; }
             string bln = br.LocalName();
             if (bln == "Choice" || bln == "Fallback") {
                 if (br.Element("transition") != null) { return true; }
@@ -392,10 +394,13 @@ public partial class PptxReader {
             return b;
         }
         int idx = 0;
-        List<XmlNode> kids = root.ElementChildren();
-        for (int i = 0; i < kids.Count; i = i + 1) {
-            string ln = kids[i].LocalName();
-            bool isTransitionAlt = (ln == "AlternateContent" && PptxReader.IsTransitionAlternateContent(kids[i]));
+        List<XmlNode>? kids = root.children;
+        int kc = kids != null ? kids.Count : 0;
+        for (int i = 0; i < kc; i = i + 1) {
+            XmlNode c = kids[i];
+            if (c.kind != 0) { continue; }
+            string ln = c.LocalName();
+            bool isTransitionAlt = (ln == "AlternateContent" && PptxReader.IsTransitionAlternateContent(c));
             bool isModeled = false;
             for (int k = idx; k < modeledNames.Length; k = k + 1) {
                 if (modeledNames[k] == ln || (isTransitionAlt && modeledNames[k] == "transition")) {
@@ -405,7 +410,7 @@ public partial class PptxReader {
             if (isModeled) { continue; }
             StringBuilder? curSb = sbs[idx];
             if (curSb == null) { curSb = new StringBuilder(); sbs[idx] = curSb; }
-            curSb.Append(PptxReader.RawXml(kids[i]));
+            XmlDocument.WriteNode(curSb, c, 0, false);
         }
         for (int i = 0; i <= modeledNames.Length; i = i + 1) {
             StringBuilder? curSb = sbs[i];
@@ -435,9 +440,11 @@ public partial class PptxReader {
         if (PptxXml.TryParseInt(root.AttrOr("firstSlideNum", ""), out fs) && fs >= 0 && fs <= 9999) {
             pres.firstSlideNum = fs;
         }
-        List<XmlNode> kids = root.ElementChildren();
-        for (int i = 0; i < kids.Count; i = i + 1) {
+        List<XmlNode>? kids = root.children;
+        int kc = kids != null ? kids.Count : 0;
+        for (int i = 0; i < kc; i = i + 1) {
             XmlNode n = kids[i];
+            if (n.kind != 0) { continue; }
             string ln = n.LocalName();
             if (ln == "sldSz") {
                 int v = 0;
@@ -448,10 +455,11 @@ public partial class PptxReader {
                 if (PptxXml.TryParseInt(n.AttrOr("cx", ""), out v2) && v2 > 0) { pres.notesW = v2; }
                 if (PptxXml.TryParseInt(n.AttrOr("cy", ""), out v2) && v2 > 0) { pres.notesH = v2; }
             } else if (ln == "extLst") {
-                List<XmlNode> exts = n.ElementChildren();
-                for (int ei = 0; ei < exts.Count; ei = ei + 1) {
+                List<XmlNode>? exts = n.children;
+                int ec = exts != null ? exts.Count : 0;
+                for (int ei = 0; ei < ec; ei = ei + 1) {
                     XmlNode ext = exts[ei];
-                    if (ext.LocalName() != "ext") { continue; }
+                    if (ext.kind != 0 || ext.LocalName() != "ext") { continue; }
                     if (ext.AttrOr("uri", "") != "{ZAN-OFFICE-HF-V1}") { continue; }
                     XmlNode? hf = ext.Element("hf");
                     if (hf == null) { continue; }
@@ -471,9 +479,11 @@ public partial class PptxReader {
 
     private void ParseMasterTxStyleGroup(XmlNode? styleEl, List<PptTxStyleLevel> levels, PptMasterTxStyles owner) {
         if (styleEl == null) { return; }
-        List<XmlNode> kids = styleEl.ElementChildren();
-        for (int i = 0; i < kids.Count; i = i + 1) {
+        List<XmlNode>? kids = styleEl.children;
+        int kc = kids != null ? kids.Count : 0;
+        for (int i = 0; i < kc; i = i + 1) {
             XmlNode n = kids[i];
+            if (n.kind != 0) { continue; }
             string ln = n.LocalName();
             int idx = -1;
             if (ln == "defPPr") { idx = 0; }
@@ -766,11 +776,14 @@ public partial class PptxReader {
                 slide.transitionXml = PptxReader.RawXml(sTrans);
                 this.ParseTransitionWithRels(sTrans, slide, sRelMap);
             } else {
-                List<XmlNode> sKids = sRoot.ElementChildren();
-                for (int ki = 0; ki < sKids.Count; ki = ki + 1) {
-                    if (PptxReader.IsTransitionAlternateContent(sKids[ki])) {
-                        slide.transitionXml = PptxReader.RawXml(sKids[ki]);
-                        XmlNode? innerTr = PptxReader.FindAltTransitionNode(sKids[ki]);
+                List<XmlNode>? sKids = sRoot.children;
+                int skc = sKids != null ? sKids.Count : 0;
+                for (int ki = 0; ki < skc; ki = ki + 1) {
+                    XmlNode sk = sKids[ki];
+                    if (sk.kind != 0) { continue; }
+                    if (PptxReader.IsTransitionAlternateContent(sk)) {
+                        slide.transitionXml = PptxReader.RawXml(sk);
+                        XmlNode? innerTr = PptxReader.FindAltTransitionNode(sk);
                         if (innerTr != null) {
                             this.ParseTransitionWithRels(innerTr, slide, sRelMap);
                         }
@@ -797,9 +810,11 @@ public partial class PptxReader {
         Dictionary<string, PptRel>? prevRelMap = this.curRelMap;
         this.curRelMap = relMap;
         try {
-        List<XmlNode> kids = spTree.ElementChildren();
-        for (int i = 0; i < kids.Count; i = i + 1) {
+        List<XmlNode>? kids = spTree.children;
+        int kc = kids != null ? kids.Count : 0;
+        for (int i = 0; i < kc; i = i + 1) {
             XmlNode n = kids[i];
+            if (n.kind != 0) { continue; }
             string ln = n.LocalName();
             if (ln == "sp") {
                 PptShape s = new PptShape();
@@ -1079,7 +1094,7 @@ public partial class PptxReader {
                 if (hlink != null && crm != null) {
                     string hrid = hlink.AttrOr("id", "");
                     string hact = hlink.AttrOr("action", "");
-                    PptRel hrel;
+                    PptRel hrel = new PptRel("", "", "", "", "");
                     if (hrid.Length > 0 && crm.TryGetValue(hrid, out hrel)) {
                         Dictionary<string, int>? sibp = this.slideIndexByPath;
                         if ((hact.Contains("hlinksldjump") || hrel.type == "slide") && hrel.resolved != null && hrel.resolved.Length > 0 && sibp != null) {
@@ -1101,7 +1116,7 @@ public partial class PptxReader {
                 // 图片锁（picLocks）等：本版不建模，原文留存（W10b）。
                 PptPicture? pic = s as PptPicture;
                 if (pic != null) {
-                    pic.cNvPicPrAttrs = PptxReader.AttrExtras(n, new string[] { });
+                    pic.cNvPicPrAttrs = PptxReader.AttrExtras(n, PptxReader.EmptyAttrs);
                     pic.cNvPicPrXml = PptxReader.InnerXml(n);
                 }
             } else if (ln == "nvPr") {
@@ -1284,7 +1299,7 @@ public partial class PptxReader {
             if (PptxXml.TryParseInt(ext.AttrOr("cx", ""), out v2)) { x.cx = v2; }
             if (PptxXml.TryParseInt(ext.AttrOr("cy", ""), out v2)) { x.cy = v2; }
         }
-        x.attrs = PptxReader.AttrExtras(el, new string[] { });
+        x.attrs = PptxReader.AttrExtras(el, PptxReader.EmptyAttrs);
         x.extraXml = PptxReader.InnerXmlExcept(el, PptxReader.XfrmModeled);
         return x;
     }
@@ -1400,10 +1415,12 @@ public partial class PptxReader {
 
     private void ParseLstStyleLevels(XmlNode? lstEl, PptTextBody? tb) {
         if (lstEl == null || tb == null) { return; }
-        List<XmlNode> kids = lstEl.ElementChildren();
+        List<XmlNode>? kids = lstEl.children;
         if (kids == null || kids.Count == 0) { return; }
-        for (int i = 0; i < kids.Count; i = i + 1) {
+        int kc = kids.Count;
+        for (int i = 0; i < kc; i = i + 1) {
             XmlNode n = kids[i];
+            if (n.kind != 0) { continue; }
             string ln = n.LocalName();
             int idx = -1;
             if (ln == "defPPr") { idx = 0; }
@@ -1559,7 +1576,7 @@ public partial class PptxReader {
                 } else {
                     if (owner != null) {
                         if (pRawSb == null) { pRawSb = new StringBuilder(); }
-                        pRawSb.Append(PptxReader.RawXml(n));
+                        XmlDocument.WriteNode(pRawSb, n, 0, false);
                     }
                     Argb resBc = PptxReader.ResolveSchemeColorWithTheme(this.curPres, n, this.curClrMap, this.curThemeColors);
                     if (!resBc.IsNone()) { f.resolvedBuClr = resBc; }
@@ -1591,12 +1608,12 @@ public partial class PptxReader {
                 // 其余 bullet 修饰/tab/默认 run 格式：原文保留。
                 if (owner != null) {
                     if (pRawSb == null) { pRawSb = new StringBuilder(); }
-                    pRawSb.Append(PptxReader.RawXml(n));
+                    XmlDocument.WriteNode(pRawSb, n, 0, false);
                 }
             } else {
                 if (owner != null) {
                     if (pRawSb == null) { pRawSb = new StringBuilder(); }
-                    pRawSb.Append(PptxReader.RawXml(n));
+                    XmlDocument.WriteNode(pRawSb, n, 0, false);
                 }
                 this.Warn("a:pPr: 未建模子元素 <" + ln + "> 按原文保留");
             }
@@ -1711,7 +1728,7 @@ public partial class PptxReader {
                     // 主题色 schemeClr 等：原文保留（填充位），并解析到 resolvedColor 供渲染/导出用。
                     if (owner != null) {
                         if (midSb == null) { midSb = new StringBuilder(); }
-                        midSb.Append(PptxReader.RawXml(n));
+                        XmlDocument.WriteNode(midSb, n, 0, false);
                     }
                     Argb resC = PptxReader.ResolveSchemeColorWithTheme(this.curPres, n, this.curClrMap, this.curThemeColors);
                     if (!resC.IsNone()) {
@@ -1732,17 +1749,38 @@ public partial class PptxReader {
                 // 文本轮廓（a:rPr/a:ln）：简单 w + srgbClr 建模，复杂属性/修饰原文透传。
                 int lw = 0;
                 if (PptxXml.TryParseInt(n.AttrOr("w", ""), out lw) && lw > 0) { f.outlineW = lw; }
-                bool extraAttrs = PptxReader.AttrExtras(n, new string[] { "w" }).Length > 0;
-                List<XmlNode> lnKids = n.ElementChildren();
+                bool extraAttrs = PptxReader.AttrExtras(n, PptxReader.WAttr).Length > 0;
+                int lnElemCount = 0;
+                List<XmlNode>? lnCh = n.children;
+                if (lnCh != null) {
+                    for (int li = 0; li < lnCh.Count; li = li + 1) {
+                        if (lnCh[li].kind == 0) { lnElemCount = lnElemCount + 1; }
+                    }
+                }
                 XmlNode? sf = n.Element("solidFill");
                 bool modeledSimple = false;
                 if (!extraAttrs) {
-                    if (lnKids.Count == 0 && f.outlineW > 0) {
+                    if (lnElemCount == 0 && f.outlineW > 0) {
                         modeledSimple = true;
-                    } else if (lnKids.Count == 1 && sf != null) {
-                        List<XmlNode> sfKids = sf.ElementChildren();
+                    } else if (lnElemCount == 1 && sf != null) {
+                        int sfElemCount = 0;
+                        List<XmlNode>? sfCh = sf.children;
+                        if (sfCh != null) {
+                            for (int si = 0; si < sfCh.Count; si = si + 1) {
+                                if (sfCh[si].kind == 0) { sfElemCount = sfElemCount + 1; }
+                            }
+                        }
                         XmlNode? srgb = sf.Element("srgbClr");
-                        if (sfKids.Count == 1 && srgb != null && srgb.ElementChildren().Count == 0) {
+                        bool srgbHasElem = false;
+                        if (srgb != null) {
+                            List<XmlNode>? sCh = srgb.children;
+                            if (sCh != null) {
+                                for (int si = 0; si < sCh.Count; si = si + 1) {
+                                    if (sCh[si].kind == 0) { srgbHasElem = true; break; }
+                                }
+                            }
+                        }
+                        if (sfElemCount == 1 && srgb != null && !srgbHasElem) {
                             Argb got = Argb.None();
                             if (Argb.TryParse(srgb.AttrOr("val", ""), out got)) {
                                 f.outlineColor = got;
@@ -1754,7 +1792,7 @@ public partial class PptxReader {
                 if (!modeledSimple) {
                     if (owner != null) {
                         if (lnSb == null) { lnSb = new StringBuilder(); }
-                        lnSb.Append(PptxReader.RawXml(n));
+                        XmlDocument.WriteNode(lnSb, n, 0, false);
                     }
                     if (sf != null) {
                         Argb resO = PptxReader.ResolveSchemeColorWithTheme(this.curPres, sf, this.curClrMap, this.curThemeColors);
@@ -1782,7 +1820,7 @@ public partial class PptxReader {
                 } else {
                     if (owner != null) {
                         if (midSb == null) { midSb = new StringBuilder(); }
-                        midSb.Append(PptxReader.RawXml(n));
+                        XmlDocument.WriteNode(midSb, n, 0, false);
                     }
                     Argb resH = PptxReader.ResolveSchemeColorWithTheme(this.curPres, n, this.curClrMap, this.curThemeColors);
                     if (!resH.IsNone()) { f.resolvedHighlight = resH; }
@@ -1809,7 +1847,7 @@ public partial class PptxReader {
                 } else {
                     if (owner != null) {
                         if (midSb == null) { midSb = new StringBuilder(); }
-                        midSb.Append(PptxReader.RawXml(n));
+                        XmlDocument.WriteNode(midSb, n, 0, false);
                     }
                     if (sf != null) {
                         Argb resU = PptxReader.ResolveSchemeColorWithTheme(this.curPres, sf, this.curClrMap, this.curThemeColors);
@@ -1823,7 +1861,7 @@ public partial class PptxReader {
                 // 效果/高亮/下划线填充/其余填充：原文保留（填充与 latin 之间）。
                 if (owner != null) {
                     if (midSb == null) { midSb = new StringBuilder(); }
-                    midSb.Append(PptxReader.RawXml(n));
+                    XmlDocument.WriteNode(midSb, n, 0, false);
                 }
             } else if (ln == "hlinkClick") {
                 string hrid = n.AttrOr("id", "");
@@ -1831,7 +1869,7 @@ public partial class PptxReader {
                 bool resolvedLink = false;
                 Dictionary<string, PptRel>? crm = this.curRelMap;
                 if (owner != null && hrid.Length > 0 && crm != null) {
-                    PptRel hrel;
+                    PptRel hrel = new PptRel("", "", "", "", "");
                     if (crm.TryGetValue(hrid, out hrel)) {
                         Dictionary<string, int>? sibp = this.slideIndexByPath;
                         if ((hact.Contains("hlinksldjump") || hrel.type == "slide") && hrel.resolved != null && hrel.resolved.Length > 0 && sibp != null) {
@@ -1848,13 +1886,13 @@ public partial class PptxReader {
                 }
                 if (!resolvedLink && owner != null) {
                     if (afterSb == null) { afterSb = new StringBuilder(); }
-                    afterSb.Append(PptxReader.RawXml(n));
+                    XmlDocument.WriteNode(afterSb, n, 0, false);
                 }
             } else {
                 // cs/sym/超链接/rtl/extLst 等：原文保留（ea 之后）。
                 if (owner != null) {
                     if (afterSb == null) { afterSb = new StringBuilder(); }
-                    afterSb.Append(PptxReader.RawXml(n));
+                    XmlDocument.WriteNode(afterSb, n, 0, false);
                 }
             }
         }
@@ -1866,6 +1904,8 @@ public partial class PptxReader {
     }
 
     // 建模占用的属性名（其余属性进原文留存串）。
+    private static string[] EmptyAttrs = new string[] { };
+    private static string[] WAttr = new string[] { "w" };
     private static string[] BodyPrModeled = new string[] { "anchor", "anchorCtr", "spcFirstLastPara", "upright", "compatLnSpc", "fromWordArt", "horzOverflow", "vertOverflow", "rtlCol", "forceAA", "wrap", "vert", "lIns", "tIns", "rIns", "bIns", "numCol", "spcCol", "rot" };
     private static string[] BodyPrAutofitNames = new string[] { "noAutofit", "normAutofit", "spAutoFit" };
     private static string[] ParaModeled = new string[] { "algn", "marL", "marR", "indent", "lvl", "defTabSz", "fontAlgn", "rtl", "eaLnBrk", "latinLnBrk", "hangingPunct" };
