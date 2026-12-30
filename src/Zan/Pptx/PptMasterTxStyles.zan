@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using Zan.Office.Core;
 namespace Zan.Pptx;
 
 // 幻灯片母版 p:txStyles（titleStyle / bodyStyle / otherStyle，各自含 0..8 九级大纲样式）。

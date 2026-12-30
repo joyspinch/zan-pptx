@@ -1,0 +1,27 @@
+
+namespace Zan.Pptx;
+
+// 幻灯片嵌入式图表种类（OOXML 7 类：柱形/折线/饼图/散点/面积/雷达/组合）。
+public static class PptChartKind {
+    public const int Bar = 0;
+    public const int Line = 1;
+    public const int Pie = 2;
+    public const int Scatter = 3;
+    public const int Area = 4;
+    public const int Radar = 5;
+    public const int Combo = 6;
+
+    public static bool IsValid(int kind) {
+        return kind >= PptChartKind.Bar && kind <= PptChartKind.Combo;
+    }
+
+    public static string Label(int kind) {
+        if (kind == PptChartKind.Line) { return "折线图"; }
+        if (kind == PptChartKind.Pie) { return "饼图"; }
+        if (kind == PptChartKind.Scatter) { return "散点图"; }
+        if (kind == PptChartKind.Area) { return "面积图"; }
+        if (kind == PptChartKind.Radar) { return "雷达图"; }
+        if (kind == PptChartKind.Combo) { return "组合图"; }
+        return "柱形图";
+    }
+}

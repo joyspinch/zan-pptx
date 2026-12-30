@@ -1,0 +1,151 @@
+using Zan.Office.Core;
+
+namespace Zan.Pptx;
+
+// 原生 PPT 表格单元格（a:tc）。
+public class PptTableCell {
+    public PptTextBody txBody;
+    public int gridSpan;
+    public int rowSpan;
+    public bool hMerge;
+    public bool vMerge;
+    public Argb fillColor;
+    public Argb borderColor;
+    public double borderWidthPt;
+    public Argb borderLeftColor;
+    public Argb borderRightColor;
+    public Argb borderTopColor;
+    public Argb borderBottomColor;
+    public double borderLeftWidthPt;
+    public double borderRightWidthPt;
+    public double borderTopWidthPt;
+    public double borderBottomWidthPt;
+    public bool borderLeftNone;
+    public bool borderRightNone;
+    public bool borderTopNone;
+    public bool borderBottomNone;
+    public int marL;
+    public int marR;
+    public int marT;
+    public int marB;
+    public string anchor;
+    public string vert;
+    public bool anchorCtr;
+
+    public PptTableCell() {
+        this.txBody = new PptTextBody();
+        this.gridSpan = 1;
+        this.rowSpan = 1;
+        this.hMerge = false;
+        this.vMerge = false;
+        this.fillColor = Argb.None();
+        this.borderColor = Argb.None();
+        this.borderWidthPt = 0.0;
+        this.borderLeftColor = Argb.None();
+        this.borderRightColor = Argb.None();
+        this.borderTopColor = Argb.None();
+        this.borderBottomColor = Argb.None();
+        this.borderLeftWidthPt = 0.0;
+        this.borderRightWidthPt = 0.0;
+        this.borderTopWidthPt = 0.0;
+        this.borderBottomWidthPt = 0.0;
+        this.borderLeftNone = false;
+        this.borderRightNone = false;
+        this.borderTopNone = false;
+        this.borderBottomNone = false;
+        this.marL = 91440;
+        this.marR = 91440;
+        this.marT = 45720;
+        this.marB = 45720;
+        this.anchor = "";
+        this.vert = "";
+        this.anchorCtr = false;
+    }
+
+    public string PlainText() {
+        if (this.txBody == null || this.txBody.paras.Count == 0) { return ""; }
+        if (this.txBody.paras.Count == 1) { return this.txBody.paras[0].PlainText(); }
+        StringBuilder sb = new StringBuilder(64);
+        for (int i = 0; i < this.txBody.paras.Count; i = i + 1) {
+            if (i > 0) { sb.Append('\n'); }
+            sb.Append(this.txBody.paras[i].PlainText());
+        }
+        return sb.ToString();
+    }
+
+    public PptTableCell Clone() {
+        PptTableCell dst = new PptTableCell();
+        dst.gridSpan = this.gridSpan;
+        dst.rowSpan = this.rowSpan;
+        dst.hMerge = this.hMerge;
+        dst.vMerge = this.vMerge;
+        dst.fillColor = this.fillColor;
+        dst.borderColor = this.borderColor;
+        dst.borderWidthPt = this.borderWidthPt;
+        dst.borderLeftColor = this.borderLeftColor;
+        dst.borderRightColor = this.borderRightColor;
+        dst.borderTopColor = this.borderTopColor;
+        dst.borderBottomColor = this.borderBottomColor;
+        dst.borderLeftWidthPt = this.borderLeftWidthPt;
+        dst.borderRightWidthPt = this.borderRightWidthPt;
+        dst.borderTopWidthPt = this.borderTopWidthPt;
+        dst.borderBottomWidthPt = this.borderBottomWidthPt;
+        dst.borderLeftNone = this.borderLeftNone;
+        dst.borderRightNone = this.borderRightNone;
+        dst.borderTopNone = this.borderTopNone;
+        dst.borderBottomNone = this.borderBottomNone;
+        dst.marL = this.marL;
+        dst.marR = this.marR;
+        dst.marT = this.marT;
+        dst.marB = this.marB;
+        dst.anchor = this.anchor;
+        dst.vert = this.vert;
+        dst.anchorCtr = this.anchorCtr;
+        if (this.txBody != null) {
+            PptTextBody ntb = new PptTextBody();
+            ntb.anchor = this.txBody.anchor;
+            ntb.lIns = this.txBody.lIns;
+            ntb.tIns = this.txBody.tIns;
+            ntb.rIns = this.txBody.rIns;
+            ntb.bIns = this.txBody.bIns;
+            ntb.wrap = this.txBody.wrap;
+            ntb.vert = this.txBody.vert;
+            ntb.rot = this.txBody.rot;
+            ntb.numCol = this.txBody.numCol;
+            ntb.spcCol = this.txBody.spcCol;
+            ntb.autofitKind = this.txBody.autofitKind;
+            ntb.fontScale = this.txBody.fontScale;
+            ntb.lnSpcReduction = this.txBody.lnSpcReduction;
+            ntb.lstLevels = this.txBody.lstLevels;
+            ntb.bodyPrAttrs = this.txBody.bodyPrAttrs;
+            ntb.bodyPrXml = this.txBody.bodyPrXml;
+            ntb.lstStyleXml = this.txBody.lstStyleXml;
+            for (int i = 0; i < this.txBody.paras.Count; i = i + 1) {
+                PptParagraph sp = this.txBody.paras[i];
+                PptParagraph np = new PptParagraph();
+                np.paraFormat = sp.paraFormat.Clone();
+                np.pPrAttrs = sp.pPrAttrs;
+                np.rawXml = sp.rawXml;
+                np.endParaRPrXml = sp.endParaRPrXml;
+                for (int r = 0; r < sp.runs.Count; r = r + 1) {
+                    PptRun sr = sp.runs[r];
+                    PptRun nr = new PptRun();
+                    nr.text = sr.text;
+                    nr.isBr = sr.isBr;
+                    nr.isFld = sr.isFld;
+                    nr.fldXml = sr.fldXml;
+                    nr.fldType = sr.fldType;
+                    nr.rPrAttrs = sr.rPrAttrs;
+                    nr.rPrLnXml = sr.rPrLnXml;
+                    nr.rPrMidXml = sr.rPrMidXml;
+                    nr.rPrAfterXml = sr.rPrAfterXml;
+                    nr.runFormat = sr.runFormat.Clone();
+                    np.runs.Add(nr);
+                }
+                ntb.paras.Add(np);
+            }
+            dst.txBody = ntb;
+        }
+        return dst;
+    }
+}

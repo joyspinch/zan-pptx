@@ -1,0 +1,46 @@
+
+namespace Zan.Pptx;
+
+// 原生 PPT 表格形状（p:graphicFrame 内 a:tbl）。
+public class PptTable : PptShape {
+    public List<int> colWidths;
+    public List<PptTableRow> rows;
+    public bool firstRow;
+    public bool lastRow;
+    public bool bandRow;
+    public bool firstCol;
+    public bool lastCol;
+    public bool bandCol;
+    public string tblStyleId;
+    public string rawFrameXml;
+    public bool dirty;
+
+    public PptTable() {
+        this.colWidths = new List<int>();
+        this.rows = new List<PptTableRow>();
+        this.firstRow = true;
+        this.lastRow = false;
+        this.bandRow = true;
+        this.firstCol = false;
+        this.lastCol = false;
+        this.bandCol = false;
+        this.tblStyleId = "";
+        this.rawFrameXml = "";
+        this.dirty = false;
+    }
+
+    public int RowCount() { return this.rows.Count; }
+
+    public int ColCount() {
+        if (this.colWidths.Count > 0) { return this.colWidths.Count; }
+        if (this.rows.Count > 0) { return this.rows[0].cells.Count; }
+        return 0;
+    }
+
+    public PptTableCell? CellAt(int r, int c) {
+        if (r < 0 || r >= this.rows.Count) { return null; }
+        PptTableRow row = this.rows[r];
+        if (c < 0 || c >= row.cells.Count) { return null; }
+        return row.cells[c];
+    }
+}

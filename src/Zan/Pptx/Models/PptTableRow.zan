@@ -1,0 +1,22 @@
+
+namespace Zan.Pptx;
+
+// 原生 PPT 表格行（a:tr）。
+public class PptTableRow {
+    public int heightEmu;
+    public List<PptTableCell> cells;
+
+    public PptTableRow() {
+        this.heightEmu = 370840;
+        this.cells = new List<PptTableCell>();
+    }
+
+    public PptTableRow Clone() {
+        PptTableRow r = new PptTableRow();
+        r.heightEmu = this.heightEmu;
+        for (int i = 0; i < this.cells.Count; i = i + 1) {
+            r.cells.Add(this.cells[i].Clone());
+        }
+        return r;
+    }
+}
