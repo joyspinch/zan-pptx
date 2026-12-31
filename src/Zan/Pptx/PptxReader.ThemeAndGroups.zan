@@ -1484,9 +1484,7 @@ public partial class PptxReader {
     }
 
     private static string TailOf(string type) {
-        int slash = type.LastIndexOf("/");
-        if (slash >= 0) { return type.Substring(slash + 1); }
-        return type;
+        return OoxmlPackage.TypeTail(type);
     }
 
     private static PptRel? FindRelByType(Dictionary<string, PptRel> rels, string typeTail) {
@@ -1498,20 +1496,7 @@ public partial class PptxReader {
     }
 
     private static string FindTargetByType(XmlDocument relsDoc, string typeTail) {
-        XmlNode? root = relsDoc.RootElement();
-        if (root == null) { return ""; }
-        List<XmlNode> items = root.Elements("Relationship");
-        for (int i = 0; i < items.Count; i = i + 1) {
-            XmlNode n = items[i];
-            string type = n.AttrOr("Type", "");
-            if (PptxReader.TailOf(type) != typeTail) { continue; }
-            string mode = n.AttrOr("TargetMode", "");
-            if (mode == "External" || mode == "external") { continue; }
-            string target = n.AttrOr("Target", "");
-            string resolved = OoxmlPackage.ResolveTarget("", target);
-            if (resolved.Length > 0) { return resolved; }
-        }
-        return "";
+        return OoxmlPackage.FindTargetByType(relsDoc, typeTail);
     }
 
     // 节点的关系引用（r:id）→ 已解析的包内路径。
@@ -1544,15 +1529,12 @@ public partial class PptxReader {
 
     // 取目录段（含结尾斜杠；无目录给 ""）。
     public static string DirName(string path) {
-        int slash = path.LastIndexOf("/");
-        if (slash < 0) { return ""; }
-        return path.Substring(0, slash + 1);
+        return OoxmlPackage.DirName(path);
     }
 
     // 取文件名段。
     public static string BaseName(string path) {
-        int slash = path.LastIndexOf("/");
-        return path.Substring(slash + 1);
+        return OoxmlPackage.BaseName(path);
     }
 }
 

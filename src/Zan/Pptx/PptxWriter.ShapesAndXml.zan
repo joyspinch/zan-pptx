@@ -1462,12 +1462,12 @@ public partial class PptxWriter {
                 int cpos = rest.IndexOf(close, gt + 1);
                 if (cpos >= 0) { endPos = cpos + close.Length; }
             }
-            if (hit > cursor) { sb.Append(rest.Substring(cursor, hit - cursor)); }
+            if (hit > cursor) { sb.Append(new StringView((nint)rest + (nint)cursor, hit - cursor)); }
             cursor = endPos;
             pos = endPos;
         }
         if (cursor == 0) { return rest; }
-        if (cursor < n) { sb.Append(rest.Substring(cursor, n - cursor)); }
+        if (cursor < n) { sb.Append(new StringView((nint)rest + (nint)cursor, n - cursor)); }
         return sb.ToString();
     }
 
@@ -1643,12 +1643,12 @@ public partial class PptxWriter {
             bool ok = (c >= 97 && c <= 122) || (c >= 48 && c <= 57) || c == 95;
             if (!ok) {
                 if (sb == null) { sb = new StringBuilder(); }
-                if (i > chunkStart) { sb.Append(low.Substring(chunkStart, i - chunkStart)); }
+                if (i > chunkStart) { sb.Append(new StringView((nint)low + (nint)chunkStart, i - chunkStart)); }
                 chunkStart = i + 1;
             }
         }
         if (sb == null) { return low; }
-        if (chunkStart < low.Length) { sb.Append(low.Substring(chunkStart, low.Length - chunkStart)); }
+        if (chunkStart < low.Length) { sb.Append(new StringView((nint)low + (nint)chunkStart, low.Length - chunkStart)); }
         string slug = sb.ToString();
         return slug.Length == 0 ? "sound" : slug;
     }
